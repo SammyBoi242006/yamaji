@@ -1,0 +1,49 @@
+{
+  "info": {
+    "name": "Yamaji N5 content API",
+    "description": "Read-only smoke requests for public N5 learning content. The Supabase publishable key is a client key and must be protected by RLS, never replaced with a secret/service-role key.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "supabaseUrl", "value": "https://YOUR_PROJECT_REF.supabase.co" },
+    { "key": "publishableKey", "value": "YOUR_SUPABASE_PUBLISHABLE_KEY" }
+  ],
+  "auth": {
+    "type": "apikey",
+    "apikey": [
+      { "key": "key", "value": "{{publishableKey}}", "type": "string" },
+      { "key": "in", "value": "header", "type": "string" }
+    ]
+  },
+  "item": [
+    {
+      "name": "N5 kanji",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Prefer", "value": "count=exact" }],
+        "url": "{{supabaseUrl}}/rest/v1/kanji?select=character,strokes,radical&level=eq.N5&order=frequency_rank.asc"
+      }
+    },
+    {
+      "name": "N5 vocabulary search",
+      "request": {
+        "method": "GET",
+        "url": "{{supabaseUrl}}/rest/v1/vocabulary?select=id,word,reading,romaji,level,part_of_speech&level=eq.N5&word=ilike.*食*&limit=25"
+      }
+    },
+    {
+      "name": "N5 grammar",
+      "request": {
+        "method": "GET",
+        "url": "{{supabaseUrl}}/rest/v1/grammar_patterns?select=id,pattern,meaning,formation,tags&level=eq.N5&order=pattern.asc&limit=100"
+      }
+    },
+    {
+      "name": "Example sentences for N5 vocabulary",
+      "request": {
+        "method": "GET",
+        "url": "{{supabaseUrl}}/rest/v1/vocabulary_sentences?select=vocabulary(id,word,reading),sentence(id,japanese,furigana,english,tatoeba_id)&vocabulary.level=eq.N5&limit=25"
+      }
+    }
+  ]
+}

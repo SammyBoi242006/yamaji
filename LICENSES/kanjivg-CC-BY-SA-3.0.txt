@@ -1,0 +1,8 @@
+KanjiVG stroke order diagrams are copyright Ulrich Apel and are released under
+Creative Commons Attribution-ShareAlike 3.0 Unported.
+
+Project: https://github.com/KanjiVG/kanjivg
+License: https://creativecommons.org/licenses/by-sa/3.0/
+
+No KanjiVG graphics are included in the current N5 data import. If stroke
+graphics are added later, preserve attribution and the ShareAlike requirements.

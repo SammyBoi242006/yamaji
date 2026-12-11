@@ -1,0 +1,27 @@
+project_id = "yamaji-data"
+
+[api]
+enabled = true
+schemas = ["public", "graphql_public"]
+extra_search_path = ["public", "extensions"]
+max_rows = 1000
+
+[db]
+major_version = 17
+
+[db.migrations]
+enabled = true
+schema_paths = ["../database/schema.sql"]
+
+[db.seed]
+enabled = false
+
+[storage]
+enabled = true
+file_size_limit = "2MiB"
+
+[functions.api]
+# Public learning routes and protected profile routes share this function.
+# The function validates bearer tokens itself and forwards them into RLS.
+verify_jwt = false
+

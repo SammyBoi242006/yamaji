@@ -1,0 +1,295 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+  schemas   = ["public"]
+}
+
+enum JlptLevel {
+  N5
+  N4
+  N3
+  N2
+  N1
+
+  @@schema("public")
+}
+
+enum ContentSubject {
+  KANJI
+  VOCABULARY
+  GRAMMAR
+
+  @@schema("public")
+}
+
+model DatasetSource {
+  id            String              @id
+  name          String
+  sourceUrl     String              @map("source_url")
+  version       String
+  license       String
+  attribution   String
+  downloadedAt  DateTime            @map("downloaded_at") @db.Timestamptz
+  notes         String?
+  kanji         Kanji[]
+  readings      KanjiReading[]
+  meanings      KanjiMeaning[]
+  vocabulary    Vocabulary[]
+  vocabMeanings VocabularyMeaning[]
+  grammar       GrammarPattern[]
+  sentences     Sentence[]
+  radicals      Radical[]
+  strokes       StrokeOrder[]
+  questions     PracticeQuestion[]
+
+  @@map("dataset_sources")
+  @@schema("public")
+}
+
+model Kanji {
+  character     String            @id
+  level         JlptLevel
+  strokes       Int?              @db.SmallInt
+  grade         Int?              @db.SmallInt
+  frequencyRank Int?              @map("frequency_rank")
+  radical       String?
+  radicalNumber Int?              @map("radical_number") @db.SmallInt
+  sourceId      String            @map("source_id")
+  source        DatasetSource     @relation(fields: [sourceId], references: [id])
+  readings      KanjiReading[]
+  meanings      KanjiMeaning[]
+  vocabularies  VocabularyKanji[]
+  radicalLinks  KanjiRadical[]
+  strokeOrder   StrokeOrder?
+  createdAt     DateTime          @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt     DateTime          @default(now()) @map("updated_at") @db.Timestamptz
+
+  @@map("kanji")
+  @@schema("public")
+}
+
+model KanjiReading {
+  id             String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  kanjiCharacter String        @map("kanji_character")
+  reading        String
+  readingType    String        @map("reading_type")
+  position       Int           @db.SmallInt
+  sourceId       String        @map("source_id")
+  kanji          Kanji         @relation(fields: [kanjiCharacter], references: [character], onDelete: Cascade)
+  source         DatasetSource @relation(fields: [sourceId], references: [id])
+
+  @@unique([kanjiCharacter, reading, readingType])
+  @@map("kanji_readings")
+  @@schema("public")
+}
+
+model KanjiMeaning {
+  id             String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  kanjiCharacter String        @map("kanji_character")
+  language       String        @default("en")
+  meaning        String
+  position       Int           @db.SmallInt
+  sourceId       String        @map("source_id")
+  kanji          Kanji         @relation(fields: [kanjiCharacter], references: [character], onDelete: Cascade)
+  source         DatasetSource @relation(fields: [sourceId], references: [id])
+
+  @@unique([kanjiCharacter, language, meaning])
+  @@map("kanji_meanings")
+  @@schema("public")
+}
+
+model Vocabulary {
+  id           String               @id
+  word         String
+  reading      String
+  romaji       String?
+  level        JlptLevel
+  jmdictId     BigInt?              @map("jmdict_id")
+  partOfSpeech String[]             @default([]) @map("part_of_speech")
+  sourceId     String               @map("source_id")
+  source       DatasetSource        @relation(fields: [sourceId], references: [id])
+  meanings     VocabularyMeaning[]
+  kanji        VocabularyKanji[]
+  sentences    VocabularySentence[]
+  createdAt    DateTime             @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt    DateTime             @default(now()) @map("updated_at") @db.Timestamptz
+
+  @@unique([word, reading])
+  @@index([word])
+  @@index([reading])
+  @@index([level, word])
+  @@map("vocabulary")
+  @@schema("public")
+}
+
+model VocabularyMeaning {
+  id           String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  vocabularyId String        @map("vocabulary_id")
+  language     String        @default("en")
+  meaning      String
+  position     Int           @db.SmallInt
+  sourceId     String        @map("source_id")
+  vocabulary   Vocabulary    @relation(fields: [vocabularyId], references: [id], onDelete: Cascade)
+  source       DatasetSource @relation(fields: [sourceId], references: [id])
+
+  @@unique([vocabularyId, language, meaning])
+  @@map("vocabulary_meanings")
+  @@schema("public")
+}
+
+model VocabularyKanji {
+  vocabularyId   String     @map("vocabulary_id")
+  kanjiCharacter String     @map("kanji_character")
+  position       Int        @db.SmallInt
+  sourceId       String     @map("source_id")
+  vocabulary     Vocabulary @relation(fields: [vocabularyId], references: [id], onDelete: Cascade)
+  kanji          Kanji      @relation(fields: [kanjiCharacter], references: [character])
+
+  @@id([vocabularyId, kanjiCharacter])
+  @@map("vocabulary_kanji")
+  @@schema("public")
+}
+
+model GrammarPattern {
+  id        String            @id
+  pattern   String
+  romaji    String?
+  level     JlptLevel
+  meaning   String
+  formation String?
+  tags      String[]          @default([])
+  notes     String?
+  sourceId  String            @map("source_id")
+  source    DatasetSource     @relation(fields: [sourceId], references: [id])
+  sentences GrammarSentence[]
+  createdAt DateTime          @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime          @default(now()) @map("updated_at") @db.Timestamptz
+
+  @@map("grammar_patterns")
+  @@schema("public")
+}
+
+model Sentence {
+  id         String               @id
+  japanese   String
+  furigana   String?
+  english    String?
+  tatoebaId  BigInt?              @map("tatoeba_id")
+  sourceId   String               @map("source_id")
+  source     DatasetSource        @relation(fields: [sourceId], references: [id])
+  vocabulary VocabularySentence[]
+  grammar    GrammarSentence[]
+
+  @@unique([sourceId, tatoebaId])
+  @@map("sentences")
+  @@schema("public")
+}
+
+model VocabularySentence {
+  vocabularyId String     @map("vocabulary_id")
+  sentenceId   String     @map("sentence_id")
+  position     Int        @default(0) @db.SmallInt
+  vocabulary   Vocabulary @relation(fields: [vocabularyId], references: [id], onDelete: Cascade)
+  sentence     Sentence   @relation(fields: [sentenceId], references: [id], onDelete: Cascade)
+
+  @@id([vocabularyId, sentenceId])
+  @@map("vocabulary_sentences")
+  @@schema("public")
+}
+
+model GrammarSentence {
+  grammarId  String         @map("grammar_id")
+  sentenceId String         @map("sentence_id")
+  position   Int            @default(0) @db.SmallInt
+  grammar    GrammarPattern @relation(fields: [grammarId], references: [id], onDelete: Cascade)
+  sentence   Sentence       @relation(fields: [sentenceId], references: [id], onDelete: Cascade)
+
+  @@id([grammarId, sentenceId])
+  @@map("grammar_sentences")
+  @@schema("public")
+}
+
+model Radical {
+  character     String         @id
+  radicalNumber Int?           @map("radical_number") @db.SmallInt
+  sourceId      String         @map("source_id")
+  source        DatasetSource  @relation(fields: [sourceId], references: [id])
+  kanji         KanjiRadical[]
+
+  @@map("radicals")
+  @@schema("public")
+}
+
+model KanjiRadical {
+  kanjiCharacter   String  @map("kanji_character")
+  radicalCharacter String  @map("radical_character")
+  kanji            Kanji   @relation(fields: [kanjiCharacter], references: [character], onDelete: Cascade)
+  radical          Radical @relation(fields: [radicalCharacter], references: [character])
+
+  @@id([kanjiCharacter, radicalCharacter])
+  @@map("kanji_radicals")
+  @@schema("public")
+}
+
+model StrokeOrder {
+  kanjiCharacter String        @id @map("kanji_character")
+  paths          String[]      @default([])
+  storagePath    String        @map("storage_path")
+  sourceId       String        @map("source_id")
+  license        String
+  attribution    String
+  kanji          Kanji         @relation(fields: [kanjiCharacter], references: [character], onDelete: Cascade)
+  source         DatasetSource @relation(fields: [sourceId], references: [id])
+
+  @@map("stroke_orders")
+  @@schema("public")
+}
+
+model PracticeQuestion {
+  id             String                   @id
+  subject        ContentSubject
+  level          JlptLevel
+  prompt         String
+  answerOptionId String?                  @map("answer_option_id")
+  sourceId       String                   @map("source_id")
+  source         DatasetSource            @relation(fields: [sourceId], references: [id])
+  options        PracticeQuestionOption[] @relation("QuestionOptions")
+  answer         PracticeQuestionOption?  @relation("QuestionAnswer", fields: [answerOptionId], references: [id])
+  createdAt      DateTime                 @default(now()) @map("created_at") @db.Timestamptz
+
+  @@map("practice_questions")
+  @@schema("public")
+}
+
+model PracticeQuestionOption {
+  id         String             @id
+  questionId String             @map("question_id")
+  optionText String             @map("option_text")
+  position   Int                @db.SmallInt
+  question   PracticeQuestion   @relation("QuestionOptions", fields: [questionId], references: [id], onDelete: Cascade)
+  answers    PracticeQuestion[] @relation("QuestionAnswer")
+
+  @@unique([questionId, position])
+  @@unique([questionId, optionText])
+  @@map("practice_question_options")
+  @@schema("public")
+}
+
+model Profile {
+  id                 String           @id @db.Uuid
+  displayName        String?           @map("display_name")
+  onboardingCompleted Boolean         @default(false) @map("onboarding_completed")
+  targetLevel        JlptLevel        @default(N5) @map("target_level")
+  dailyGoalMinutes   Int              @default(10) @map("daily_goal_minutes") @db.SmallInt
+  preferredSubjects  ContentSubject[] @default([KANJI, VOCABULARY, GRAMMAR]) @map("preferred_subjects")
+  createdAt          DateTime         @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt          DateTime         @default(now()) @map("updated_at") @db.Timestamptz
+
+  @@map("profiles")
+  @@schema("public")
+}

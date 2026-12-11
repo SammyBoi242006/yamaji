@@ -1,25 +1,44 @@
 {
   "expo": {
-    "name": "jlpt-app",
-    "slug": "jlpt-app",
-    "version": "1.0.0",
-    "orientation": "portrait",
+    "name": "Yamaji",
+    "slug": "yamaji-study",
+    "version": "0.1.2",
+    "scheme": "yamaji",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "automatic",
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": false
     },
     "android": {
+      "package": "app.yamaji.study",
+      "versionCode": 3,
+      "allowBackup": false,
+      "permissions": ["android.permission.RECORD_AUDIO"],
+      "blockedPermissions": [
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "android.permission.SYSTEM_ALERT_WINDOW",
+        "android.permission.POST_NOTIFICATIONS",
+        "com.google.android.gms.permission.AD_ID"
+      ],
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
+        "backgroundColor": "#AD4934",
         "foregroundImage": "./assets/android-icon-foreground.png",
-        "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
-      },
-      "predictiveBackGestureEnabled": false
+      }
     },
-    "web": {
-      "favicon": "./assets/favicon.png"
-    }
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "plugins": [
+      "expo-web-browser",
+      ["expo-audio", {
+        "microphonePermission": "Allow Yamaji to record your voice during optional speaking practice.",
+        "recordAudioAndroid": true,
+        "enableBackgroundRecording": false,
+        "enableBackgroundPlayback": false
+      }]
+    ]
   }
 }

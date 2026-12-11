@@ -1,0 +1,17 @@
+OpenJLPT dataset attribution and license
+
+Source: https://github.com/evanclan/OpenJLPT
+Commit used for the downloaded N5 JSON files:
+0d1d3410bec90bd4098a7c72de820543cb4f707c
+
+The OpenJLPT dataset is published under Creative Commons Attribution-ShareAlike
+4.0 International (CC BY-SA 4.0). OpenJLPT also records per-field source
+attribution. Retain the upstream sources/ metadata when updating the dataset.
+
+Attribution: OpenJLPT contributors. Fields derived from JMdict, KANJIDIC2, and
+Tatoeba retain the respective upstream attribution. Tatoeba sentence IDs are
+preserved in the processed data.
+
+License text: https://creativecommons.org/licenses/by-sa/4.0/legalcode
+Project license: https://github.com/evanclan/OpenJLPT/blob/main/LICENSE
+Per-field attribution: https://github.com/evanclan/OpenJLPT/tree/main/sources

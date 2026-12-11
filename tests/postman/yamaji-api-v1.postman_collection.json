@@ -1,0 +1,43 @@
+{
+  "info": {
+    "name": "Yamaji API v1",
+    "description": "Exercise the deployed Yamaji Edge Function API. Set supabaseUrl and publishableKey in a local Postman environment. Requests are ordered so list calls provide ids for detail calls.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "supabaseUrl", "value": "https://YOUR_PROJECT_REF.supabase.co" },
+    { "key": "publishableKey", "value": "YOUR_SUPABASE_PUBLISHABLE_KEY" },
+    { "key": "kanjiId", "value": "食" },
+    { "key": "vocabularyId", "value": "" },
+    { "key": "grammarId", "value": "" },
+    { "key": "radicalId", "value": "" },
+    { "key": "questionId", "value": "" },
+    { "key": "optionId", "value": "" }
+  ],
+  "auth": {
+    "type": "apikey",
+    "apikey": [
+      { "key": "key", "value": "{{publishableKey}}", "type": "string" },
+      { "key": "in", "value": "header", "type": "string" }
+    ]
+  },
+  "item": [
+    { "name": "Health", "request": { "method": "GET", "url": "{{supabaseUrl}}/functions/v1/api/api/v1/health" }, "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('health returns 200', () => pm.response.to.have.status(200));", "pm.test('health is ok', () => pm.expect(pm.response.json().status).to.eql('ok'));" ] } }] },
+    { "name": "N5 kanji list", "request": { "method": "GET", "url": "{{supabaseUrl}}/functions/v1/api/api/v1/kanji?level=N5&limit=2&offset=0" }, "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('kanji list returns 200', () => pm.response.to.have.status(200));", "const d = pm.response.json(); pm.collectionVariables.set('kanjiId', d.data[0].character); pm.test('kanji has readings and meanings', () => pm.expect(d.data[0]).to.have.property('meanings'));" ] } }] },
+    { "name": "Kanji detail", "request": { "method": "GET", "url": "{{supabaseUrl}}/functions/v1/api/api/v1/kanji/{{kanjiId}}" }, "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('kanji detail returns 200', () => pm.response.to.have.status(200));", "pm.test('detail matches requested character', () => pm.expect(pm.response.json().data.character).to.eql(pm.collectionVariables.get('kanjiId')));" ] } }] },
+    { "name": "Vocabulary related to kanji", "request": { "method": "GET", "url": "{{supabaseUrl}}/functions/v1/api/api/v1/kanji/{{kanjiId}}/vocabulary" }, "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('related vocabulary returns 200', () => pm.response.to.have.status(200));" ] } }] },
+    { "name": "N5 vocabulary list", "request": { "method": "GET", "url": "{{supabaseUrl}}/functions/v1/api/api/v1/vocabulary?level=N5&limit=2&offset=0" }, "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('vocabulary list returns 200', () => pm.response.to.have.status(200));", "const d = pm.response.json(); pm.collectionVariables.set('vocabularyId', d.data[0].id); pm.test('vocabulary has meanings', () => pm.expect(d.data[0].meanings.length).to.be.above(0));" ] } }] },
+    { "name": "Vocabulary detail", "request": { "method": "GET", "url": "{{supabaseUrl}}/functions/v1/api/api/v1/vocabulary/{{vocabularyId}}" }, "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('vocabulary detail returns 200', () => pm.response.to.have.status(200));" ] } }] },
+    { "name": "Vocabulary sentences", "request": { "method": "GET", "url": "{{supabaseUrl}}/functions/v1/api/api/v1/vocabulary/{{vocabularyId}}/sentences" }, "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('sentence route returns 200', () => pm.response.to.have.status(200));" ] } }] },
+    { "name": "N5 grammar list", "request": { "method": "GET", "url": "{{supabaseUrl}}/functions/v1/api/api/v1/grammar?level=N5&limit=2&offset=0" }, "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('grammar list returns 200', () => pm.response.to.have.status(200));", "const d = pm.response.json(); pm.collectionVariables.set('grammarId', d.data[0].id);" ] } }] },
+    { "name": "Grammar detail", "request": { "method": "GET", "url": "{{supabaseUrl}}/functions/v1/api/api/v1/grammar/{{grammarId}}" }, "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('grammar detail returns 200', () => pm.response.to.have.status(200));" ] } }] },
+    { "name": "Radicals list", "request": { "method": "GET", "url": "{{supabaseUrl}}/functions/v1/api/api/v1/radicals?limit=2&offset=0" }, "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('radicals return 200', () => pm.response.to.have.status(200));", "const d = pm.response.json(); pm.collectionVariables.set('radicalId', d.data[0].character); pm.test('radicals include related kanji', () => pm.expect(d.data[0]).to.have.property('kanji'));" ] } }] },
+    { "name": "Radical detail", "request": { "method": "GET", "url": "{{supabaseUrl}}/functions/v1/api/api/v1/radicals/{{radicalId}}" }, "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('radical detail returns 200', () => pm.response.to.have.status(200));" ] } }] },
+    { "name": "Search Japanese content", "request": { "method": "GET", "url": "{{supabaseUrl}}/functions/v1/api/api/v1/search?q=%E9%A3%9F&limit=5" }, "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('search returns 200', () => pm.response.to.have.status(200));", "pm.test('search includes all resource groups', () => pm.expect(pm.response.json().data).to.have.keys('kanji', 'vocabulary', 'grammar', 'radicals'));" ] } }] },
+    { "name": "Generated N5 kanji questions", "request": { "method": "GET", "url": "{{supabaseUrl}}/functions/v1/api/api/v1/questions?subject=KANJI&level=N5&limit=2" }, "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('questions return 200', () => pm.response.to.have.status(200));", "const q = pm.response.json().data[0]; pm.collectionVariables.set('questionId', q.id); pm.collectionVariables.set('optionId', q.options[0].id); pm.test('question does not reveal its answer', () => pm.expect(q).not.to.have.property('answer'));" ] } }] },
+    { "name": "Submit practice answer", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"subject\": \"KANJI\",\n  \"level\": \"N5\",\n  \"questionId\": \"{{questionId}}\",\n  \"optionId\": \"{{optionId}}\"\n}" }, "url": "{{supabaseUrl}}/functions/v1/api/api/v1/practice/submit" }, "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('answer submit returns 200', () => pm.response.to.have.status(200));", "pm.test('server evaluates answer', () => pm.expect(pm.response.json().correct).to.be.a('boolean'));" ] } }] },
+    { "name": "Profile requires sign-in", "request": { "method": "GET", "url": "{{supabaseUrl}}/functions/v1/api/api/v1/profile" }, "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('profile rejects anonymous request', () => pm.response.to.have.status(401));" ] } }] },
+    { "name": "Onboarding save requires sign-in", "request": { "method": "PATCH", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"display_name\": \"Postman learner\",\n  \"target_level\": \"N5\",\n  \"daily_goal_minutes\": 10,\n  \"preferred_subjects\": [\"KANJI\"],\n  \"onboarding_completed\": true\n}" }, "url": "{{supabaseUrl}}/functions/v1/api/api/v1/profile" }, "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('profile update rejects anonymous request', () => pm.response.to.have.status(401));" ] } }] },
+    { "name": "Account deletion requires sign-in", "request": { "method": "DELETE", "url": "{{supabaseUrl}}/functions/v1/api/api/v1/profile" }, "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('account deletion rejects anonymous request', () => pm.response.to.have.status(401));" ] } }] }
+  ]
+}

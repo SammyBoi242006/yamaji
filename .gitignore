@@ -39,3 +39,16 @@ yarn-error.*
 # generated native folders
 /ios
 /android
+.env
+.env.*
+!.env.example
+**/.env
+**/.env.*
+!**/.env.example
+supabase/.temp/
+backend/node_modules/
+backend/dist/
+datasets/raw/*
+!datasets/raw/openjlpt-*-n5.json
+!datasets/raw/licenses/
+__pycache__/

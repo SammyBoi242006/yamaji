@@ -1,0 +1,21 @@
+{
+  "name": "@yamaji/backend",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "generate": "prisma generate",
+    "migrate:deploy": "prisma migrate deploy",
+    "seed:n5": "tsx prisma/seed-n5.ts"
+  },
+  "dependencies": {
+    "@prisma/client": "6.19.0",
+    "dotenv": "^16.4.7"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "prisma": "6.19.0",
+    "tsx": "^4.19.2",
+    "typescript": "^5.8.3"
+  }
+}

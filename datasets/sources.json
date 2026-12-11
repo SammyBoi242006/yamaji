@@ -1,0 +1,96 @@
+{
+  "updated_at": "2026-12-08",
+  "sources": [
+    {
+      "id": "openjlpt-kanji",
+      "name": "OpenJLPT kanji",
+      "source": "https://github.com/evanclan/OpenJLPT",
+      "file": "datasets/raw/openjlpt-kanji-n{1..5}.json",
+      "version": "0d1d3410bec90bd4098a7c72de820543cb4f707c",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "downloaded_at": "2026-12-07",
+      "attribution": "OpenJLPT contributors. Kanji fields include KANJIDIC2-derived data. JLPT grouping is an approximate community list. See LICENSES/openjlpt-CC-BY-SA-4.0.txt and the upstream per-field source metadata.",
+      "included_in_n5_seed": true
+    },
+    {
+      "id": "openjlpt-vocabulary",
+      "name": "OpenJLPT vocabulary",
+      "source": "https://github.com/evanclan/OpenJLPT",
+      "file": "datasets/raw/openjlpt-vocab-n{1..5}.json",
+      "version": "0d1d3410bec90bd4098a7c72de820543cb4f707c",
+      "license": "CC BY-SA 4.0 with upstream field-level attribution",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "downloaded_at": "2026-12-07",
+      "attribution": "OpenJLPT contributors, JMdict contributors, and Tatoeba contributors for the applicable fields. Preserve Tatoeba sentence IDs. See LICENSES/openjlpt-CC-BY-SA-4.0.txt and upstream sources/ metadata.",
+      "included_in_n5_seed": true
+    },
+    {
+      "id": "openjlpt-grammar",
+      "name": "OpenJLPT grammar",
+      "source": "https://github.com/evanclan/OpenJLPT",
+      "file": "datasets/raw/openjlpt-grammar-n{1..5}.json",
+      "version": "0d1d3410bec90bd4098a7c72de820543cb4f707c",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "downloaded_at": "2026-12-07",
+      "attribution": "OpenJLPT contributors. Grammar explanations are authored in OpenJLPT. JLPT grouping is approximate. See LICENSES/openjlpt-CC-BY-SA-4.0.txt.",
+      "included_in_n5_seed": true
+    },
+    {
+      "id": "kanjivg",
+      "name": "KanjiVG stroke order diagrams",
+      "source": "https://github.com/KanjiVG/kanjivg",
+      "version": "9b39713b8901dbd8ac7fc69d27935168e3e44553",
+      "license": "CC BY-SA 3.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/3.0/",
+      "downloaded_at": "2026-12-08",
+      "attribution": "Ulrich Apel and KanjiVG contributors. Ordered SVG path data adapted for step-by-step display under CC BY-SA 3.0.",
+      "included_in_n5_seed": false
+    },
+    {
+      "id": "jmdict-raw",
+      "name": "JMdict all JSON, version 3.6.2",
+      "source": "https://www.edrdg.org/jmdict/j_jmdict.html",
+      "file": "datasets/raw/jmdict-all-3.6.2.json",
+      "version": "3.6.2 (dictionary date 2026-11-30)",
+      "license": "EDRDG JMdict licence",
+      "license_url": "https://www.edrdg.org/edrdg/licence.html",
+      "downloaded_at": null,
+      "attribution": "Electronic Dictionary Research and Development Group. This raw file is retained for future processing and is not directly imported in the N5 seed.",
+      "included_in_n5_seed": false
+    },
+    {
+      "id": "n5-kanji-pdf-user",
+      "name": "User-provided N5 kanji PDF",
+      "file": "datasets/raw/kanji_N5.pdf",
+      "version": "provided in this repository",
+      "license": "Unknown",
+      "license_url": null,
+      "downloaded_at": null,
+      "attribution": "Provided by the project owner. Excluded from processing until its upstream source and reuse terms are established.",
+      "included_in_n5_seed": false
+    },
+    {
+      "id": "tatoeba-pairs-user",
+      "name": "User-provided Japanese-English sentence pairs",
+      "file": "datasets/raw/Sentence pairs in Japanese-English - 2026-12-07.tsv",
+      "version": "provided in this repository, dated 2026-12-07",
+      "license": "Unknown in supplied file",
+      "license_url": null,
+      "downloaded_at": "2026-12-07",
+      "attribution": "The supplied TSV contains sentence IDs but no contributor attribution or license manifest. Excluded from processing until the corresponding Tatoeba attribution/license metadata is available.",
+      "included_in_n5_seed": false
+    },
+    {
+      "id": "kanjidic2",
+      "name": "KANJIDIC2 via jmdict-simplified",
+      "source": "https://github.com/scriptin/jmdict-simplified/releases",
+      "version": "3.6.2+20261208010459",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "downloaded_at": "2026-12-08",
+      "attribution": "Electronic Dictionary Research and Development Group. Readings, short gloss, stroke count and classical radical for supplemental characters in the supplied JLPT lists."
+    }
+  ]
+}
