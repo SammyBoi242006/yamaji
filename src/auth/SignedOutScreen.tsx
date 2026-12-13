@@ -1,7 +1,8 @@
 import React, { useState } from "react";
-import { Image, StyleSheet, Text, View, useWindowDimensions } from "react-native";
+import { Image, StyleSheet, View, useWindowDimensions } from "react-native";
+import { Text } from "../theme/typography";
 import ArrowRight from "lucide-react-native/icons/arrow-right";
-import { Tap, serif } from "../ui";
+import { Tap } from "../ui";
 import { AccountScreen } from "./AccountScreen";
 import { AuthLayout, AuthWordmark, authColors, authStyles } from "./AuthLayout";
 
@@ -49,7 +50,7 @@ const styles = StyleSheet.create({
   content: { paddingHorizontal: 24, paddingVertical: 22, gap: 22 },
   illustration: { alignSelf: "center", borderRadius: 24, backgroundColor: authColors.surface },
   copy: { alignItems: "center", gap: 9 },
-  title: { color: authColors.text, fontFamily: serif, fontSize: 36, textAlign: "center", letterSpacing: -0.8 },
+  title: { color: authColors.text, fontSize: 36, fontWeight: "600", textAlign: "center", letterSpacing: -0.8 },
   description: { color: authColors.muted, fontSize: 15, lineHeight: 22, maxWidth: 290, textAlign: "center" },
   arrow: { position: "absolute", right: 18, top: 0, bottom: 0, justifyContent: "center" },
 });

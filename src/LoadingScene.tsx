@@ -1,7 +1,8 @@
 import React, { useEffect, useRef, useState } from "react";
 import {
-  Animated, Easing, Image, Platform, ScrollView, StyleSheet, Text, View, useWindowDimensions,
+  Animated, Easing, Image, Platform, ScrollView, StyleSheet, View, useWindowDimensions,
 } from "react-native";
+import { Text } from "./theme/typography";
 import { StatusBar } from "expo-status-bar";
 import { SafeAreaView } from "react-native-safe-area-context";
 import Svg, { Path } from "react-native-svg";

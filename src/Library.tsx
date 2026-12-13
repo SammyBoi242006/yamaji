@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { FlatList, Modal, Pressable, ScrollView, Text, TextInput, useWindowDimensions, View } from "react-native";
+import { FlatList, Modal, Pressable, ScrollView, useWindowDimensions, View } from "react-native";
+import { Text, TextInput } from "./theme/typography";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useQuery } from "@tanstack/react-query";
 import ArrowLeft from "lucide-react-native/icons/arrow-left";

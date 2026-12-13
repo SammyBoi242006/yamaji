@@ -1,8 +1,9 @@
 import React, { useEffect, useRef } from "react";
 import {
   Animated, Easing, KeyboardAvoidingView, Platform,
-  ScrollView, StyleSheet, Text, View,
+  ScrollView, StyleSheet, View,
 } from "react-native";
+import { Text } from "../theme/typography";
 import { StatusBar } from "expo-status-bar";
 import { SafeAreaView } from "react-native-safe-area-context";
 

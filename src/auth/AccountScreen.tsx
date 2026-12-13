@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { BackHandler, Keyboard, StyleSheet, Text, TextInput, View } from "react-native";
+import { BackHandler, Keyboard, StyleSheet, View } from "react-native";
+import { Text, TextInput } from "../theme/typography";
 import ArrowLeft from "lucide-react-native/icons/arrow-left";
 import Eye from "lucide-react-native/icons/eye";
 import EyeOff from "lucide-react-native/icons/eye-off";

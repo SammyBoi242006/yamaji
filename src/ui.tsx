@@ -1,8 +1,6 @@
 import React, { createContext, useContext } from "react";
 import {
-  Platform,
   Pressable,
-  Text,
   View,
   StyleProp,
   TextStyle,
@@ -10,6 +8,7 @@ import {
 } from "react-native";
 import ArrowRight from "lucide-react-native/icons/arrow-right";
 import ChevronRight from "lucide-react-native/icons/chevron-right";
+import { Text } from "./theme/typography";
 export const light = {
   bg: "#F7F6EF",
   surface: "#FFFEF8",
@@ -38,10 +37,6 @@ export const dark = {
 };
 export const Theme = createContext(light);
 export const useTheme = () => useContext(Theme);
-export const serif = Platform.select({
-  ios: "Georgia",
-  default: "serif",
-});
 export function T({
   children,
   size = 15,
@@ -64,8 +59,7 @@ export function T({
         {
           fontSize: size,
           color: color || c.ink,
-          fontWeight: bold ? "700" : "400",
-          fontFamily: display ? serif : undefined,
+          fontWeight: bold ? "700" : display ? "600" : "400",
         },
         style,
       ]}

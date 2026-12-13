@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
-import { BackHandler, Image, Keyboard, TextInput, View } from "react-native";
+import { BackHandler, Image, Keyboard, View } from "react-native";
+import { TextInput } from "../theme/typography";
 import { Button, T, Tap, row, useTheme } from "../ui";
 import type { OnboardingProfile } from "../api";
 import { LoadingSpinner } from "../LoadingSpinner";

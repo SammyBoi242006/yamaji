@@ -1,5 +1,6 @@
 ﻿import React, { useState } from "react";
-import { Pressable, TextInput, View } from "react-native";
+import { Pressable, View } from "react-native";
+import { TextInput } from "../theme/typography";
 import Check from "lucide-react-native/icons/check";
 import type { QuestionPresentation } from "../../supabase/functions/_shared/course";
 import type { KanaInputMode, SmartAnswer, SmartAssignment } from "../../supabase/functions/_shared/smart";

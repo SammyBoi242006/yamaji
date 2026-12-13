@@ -4,7 +4,7 @@ import ArrowUpRight from "lucide-react-native/icons/arrow-up-right";
 import Layers from "lucide-react-native/icons/layers";
 import LibraryBig from "lucide-react-native/icons/library-big";
 import NotebookPen from "lucide-react-native/icons/notebook-pen";
-import Mountain from "lucide-react-native/icons/mountain";
+import Puzzle from "lucide-react-native/icons/puzzle";
 import ChevronRight from "lucide-react-native/icons/chevron-right";
 import Svg, { Circle, Path } from "react-native-svg";
 import {
@@ -32,17 +32,19 @@ const tones = [
   ["#ECD9CE", "#8E4034", "#D9B3A0"],
   ["#DCE4D6", "#3E5B49", "#B7C7B5"],
   ["#DFE3EB", "#465670", "#BDC4D3"],
+  ["#E7E0EE", "#59436C", "#CDBFDC"],
 ];
-export function SubjectTile({
+function SubjectTile({
   subject,
   onPress,
 }: {
-  subject: Subject;
+  subject: Subject | "Radicals";
   onPress: () => void;
 }) {
-  const index = subjects.indexOf(subject),
+  const radical = subject === "Radicals";
+  const index = radical ? subjects.length : subjects.indexOf(subject),
     [bg, ink, dec] = tones[index],
-    Icon = [Layers, LibraryBig, NotebookPen][index];
+    Icon = [Layers, LibraryBig, NotebookPen, Puzzle][index];
   return (
     <Tap
       onPress={onPress}
@@ -77,7 +79,7 @@ export function SubjectTile({
           />
         </Svg>
         <T display size={72} color={dec}>
-          {motifs[subject]}
+          {radical ? "部" : motifs[subject]}
         </T>
       </View>
       <Icon color={ink} size={22} />
@@ -87,7 +89,7 @@ export function SubjectTile({
         </T>
         <View style={between}>
           <T size={12} color={ink}>
-            {descriptions[subject]}
+            {radical ? "Kanji building blocks" : descriptions[subject]}
           </T>
           <ArrowUpRight size={15} color={ink} />
         </View>
@@ -227,8 +229,7 @@ type Props = {
   study: () => void;
   library: (s?: Subject, level?: Level) => void;
   entry: (e: Entry) => void;
-  reel: () => void;
-  seasonal: () => void;
+  radicals: () => void;
 };
 export function Home({
   level,
@@ -236,9 +237,9 @@ export function Home({
   study,
   library,
   entry,
-  reel,
-  seasonal,
+  radicals,
 }: Props) {
+  const c = useTheme();
   const kanji = entries.filter((e) => e.subject === "Kanji");
   const today = new Date();
   const daily =
@@ -321,14 +322,8 @@ export function Home({
               marginBottom: 78,
             }}
           >
-            <View style={row}>
-              <View
-                style={{ width: 22, height: 2, backgroundColor: "#93482F" }}
-              />
-              <Label color="#77412E">DAILY PRACTICE</Label>
-            </View>
             <T display size={36} color="#28382C">
-              Mountain trail
+              Daily practise
             </T>
             <T color="#405043" size={15}>
               A study session shaped by what you know and what’s due for review.
@@ -348,17 +343,20 @@ export function Home({
           {subjects.map((s) => (
             <SubjectTile key={s} subject={s} onPress={() => library(s)} />
           ))}
+          <SubjectTile subject="Radicals" onPress={radicals} />
         </View>
       </View>
-      <Panel>
-        <T display size={24}>
-          Field exercises
-        </T>
-        <View style={{ ...row, flexWrap: "wrap", gap: 22 }}>
-          <Link title="Kanji slideshow" onPress={reel} />
-          <Link title="Seasonal pairs" onPress={seasonal} />
+      <View style={{ borderTopWidth: 1, borderColor: c.line, paddingTop: 10, paddingBottom: 4 }}>
+        <View style={{ alignSelf: "flex-start", alignItems: "center" }}>
+          <Image
+            accessibilityLabel="Yamaji logo"
+            source={require("../assets/android-icon-monochrome.png")}
+            style={{ width: 68, height: 54, tintColor: c.ink }}
+            resizeMode="contain"
+          />
+          <T size={13} color={c.muted} style={{ textDecorationLine: "underline" }}>Support us</T>
         </View>
-      </Panel>
+      </View>
     </View>
   );
 }

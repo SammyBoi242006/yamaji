@@ -7,6 +7,7 @@ import {
   useColorScheme,
 } from "react-native";
 import { StatusBar } from "expo-status-bar";
+import { useFonts } from "expo-font";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import LayoutDashboard from "lucide-react-native/icons/layout-dashboard";
@@ -57,6 +58,7 @@ import { Entry, Level, PracticeSkill, PracticeSubject, Session, Subject, streak 
 import * as Linking from "expo-linking";
 import { SignedOutScreen } from "./src/auth/SignedOutScreen";
 import { LoadingScreen } from "./src/LoadingScene";
+import { jakartaFonts, TypographyReady } from "./src/theme/typography";
 import { OnboardingScreen } from "./src/auth/AuthScreens";
 import { apiRequest, completeAuthLink, endSession, loadProfile, saveProfile, type OnboardingProfile } from "./src/api";
 import { supabase } from "./src/auth/supabase";
@@ -138,10 +140,13 @@ const jp = {
   Review: "復習",
 };
 export default function App() {
+  const [fontsReady, fontError] = useFonts(jakartaFonts);
   return (
     <QueryClientProvider client={queryClient}>
       <SafeAreaProvider>
-        <Workspace />
+        <TypographyReady.Provider value={fontsReady}>
+          <Workspace fontsPending={!fontsReady && !fontError} />
+        </TypographyReady.Provider>
       </SafeAreaProvider>
     </QueryClientProvider>
   );
@@ -151,7 +156,7 @@ const queryClient = new QueryClient({
     queries: { staleTime: 30 * 60_000, gcTime: 60 * 60_000, retry: 1, refetchOnWindowFocus: false },
   },
 });
-function Workspace() {
+function Workspace({ fontsPending }: { fontsPending: boolean }) {
   const store = useJournal(),
     { data } = store;
   const [session, setSession] = useState<AuthSession | null>(null);
@@ -263,8 +268,7 @@ function Workspace() {
       case "Home":
         return (
           <Home
-            reel={() => push({ name: "Reel" })}
-            seasonal={() => push({ name: "Seasonal" })}
+            radicals={() => setStack([{ name: "Library" }, { name: "Collection", shelf: { kind: "Radicals", scope: "All" } }])}
             learned={data.learned}
             level={data.level}
             study={() => push({ name: "Smart" })}
@@ -489,7 +493,7 @@ function Workspace() {
       </SafeAreaView>
     </Theme.Provider>
   );
-  if (!authReady) return <LoadingScreen key="account" label="Restoring your account…" />;
+  if (!authReady || fontsPending) return <LoadingScreen key="account" label="Restoring your account…" />;
   if (!session) return <SignedOutScreen linkError={authError} clearLinkError={() => setAuthError("")} />;
   if (loadedUser !== session.user.id) return <LoadingScreen key={session.user.id} label="Loading your study profile…" />;
   if (profileError && !profile) return authFrame(

@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
-import { Switch, TextInput, View } from "react-native";
+import { Switch, View } from "react-native";
+import { TextInput } from "./theme/typography";
 import { apiRequest } from "./api";
 import { levels, type Level } from "./study";
 import { learningSubjects, type LearningSubject } from "../supabase/functions/_shared/learning";

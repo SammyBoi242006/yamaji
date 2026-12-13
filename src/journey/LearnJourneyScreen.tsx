@@ -17,7 +17,6 @@ import { JourneyAction, JourneySheet } from "./JourneySheet";
 import { MilestoneMark, UnitPathSegment, useJourneyColors } from "./LearningPath";
 import { buildJourney, nodeKinds, nodeState, statusLabels, type Node, type Section, type Unit } from "./model";
 import { LearnPreferencesSheet } from "./LearnPreferencesSheet";
-import { LoadingScene } from "../LoadingScene";
 import { LoadingSpinner } from "../LoadingSpinner";
 import { useReducedMotion } from "../theme/useReducedMotion";
 
@@ -83,7 +82,7 @@ export function LearnJourneyScreen({ level, token, learner, open, review, streak
       syncing={progress.isPending} syncError={!!progress.error} cached={!!metadata.data?.cached} retry={() => { void metadata.refetch(); void progress.refetch(); }}
       open={open} review={review} reducedMotion={reducedMotion} sheet={sheet} show={setSheet} close={close} />
       : selected === "N5" && (catalogue.isFetching || metadata.isFetching || !catalogue.data && !catalogue.error)
-        ? <ScrollView contentContainerStyle={{ paddingVertical: 12 }}><LoadingScene label="Opening your learning path…" /></ScrollView>
+        ? <View style={{ flex: 1, justifyContent: "center" }}><LoadingSpinner label="Opening your learning path…" /></View>
         : <View style={{ paddingVertical: 24, gap: 12 }}>
         <T bold size={23}>{selected !== "N5" ? selected + " course is coming soon"
           : catalogue.error || metadata.error ? "Course outline unavailable"
