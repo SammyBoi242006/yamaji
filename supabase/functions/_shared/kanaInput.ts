@@ -13,6 +13,6 @@ export function completeKana(value: string) {
 }
 
 export function allowsRomaji(policy: "hiragana" | "katakana" | "either" | undefined, mode: KanaInputMode) {
-  return mode === "native" || policy === "either" ||
-    (policy === "hiragana" && mode === "romaji-hiragana") || (policy === "katakana" && mode === "romaji-katakana");
+  return mode === "native" || mode !== "kana-keys" && (policy === "either" ||
+    (policy === "hiragana" && mode === "romaji-hiragana") || (policy === "katakana" && mode === "romaji-katakana"));
 }

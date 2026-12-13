@@ -3,6 +3,7 @@ import { Linking, View } from "react-native";
 import Mic from "lucide-react-native/icons/mic";
 import Square from "lucide-react-native/icons/square";
 import { CourseAudio } from "./CourseAudio";
+import { LoadingSpinner } from "./LoadingSpinner";
 import { CourseMediaPreferences } from "./audio/preferences";
 import { useShadowRecording } from "./audio/useShadowRecording";
 import type { JapaneseAudio, PlaybackRate } from "../supabase/functions/_shared/smart";
@@ -27,7 +28,8 @@ export function SpeakingPractice({ audio, enabled, initialRate }: { audio: Japan
           style={{ height: 70, width: 70, borderRadius: 36, backgroundColor: c.focus, alignItems: "center", justifyContent: "center" }}>
           <Icon size={27} color={c.cream} />
         </Tap>
-        <T size={14} bold color={c.caution}>{inCapture ? "Recording · " + recording.seconds + " s" : changing ? "Preparing microphone…" : recordLabel}</T>
+        {changing ? <LoadingSpinner label={recording.state === "stopping" ? "Saving your recording…" : "Preparing microphone…"} />
+          : <T size={14} bold color={c.caution}>{inCapture ? "Recording · " + recording.seconds + " s" : recordLabel}</T>}
       </View>
       {!!recording.clip && !inCapture && <LessonPanel>
         <T size={13} bold color={c.muted}>Your recording · {Math.round(recording.clip.seconds)} s</T>

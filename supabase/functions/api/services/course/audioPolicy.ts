@@ -1,9 +1,9 @@
 ﻿import type { AudioExercise, JapaneseAudio } from "../../../_shared/smart.ts";
 
 export function reviewedAudio(audio: JapaneseAudio) {
-  return audio.source !== "device" && audio.reviewed && !!audio.license.trim() && (
-    audio.source === "bundled" ? /^[\w.-]+$/u.test(audio.asset) : /^https:\/\//i.test(audio.uri)
-  );
+  if (audio.source === "device" || audio.reviewed !== true || typeof audio.license !== "string" || !audio.license.trim()) return false;
+  if (audio.source === "bundled") return typeof audio.asset === "string" && /^[\w.-]+$/u.test(audio.asset);
+  return (audio.source === "recorded" || audio.source === "generated") && typeof audio.uri === "string" && /^https:\/\//i.test(audio.uri);
 }
 
 export function assessmentAudioAllowed(exercise?: AudioExercise) {

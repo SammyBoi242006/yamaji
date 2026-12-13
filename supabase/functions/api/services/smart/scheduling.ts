@@ -8,7 +8,7 @@ const ratings = { Again: Rating.Again, Hard: Rating.Hard, Good: Rating.Good, Eas
 const eligible = new Set<Skill>(["reading", "onReading", "kunReading", "meaning", "particle", "conjugation", "production", "spelling", "formation", "contextual", "dictation", "listeningComprehension", "auditoryRecognition"]);
 
 export function reviewTarget(candidate: SmartCandidate, evaluation: Evaluation, hint: number, corrective: boolean, reveal: boolean): Skill | undefined {
-  if (corrective || candidate.question.input !== "text" || candidate.audioNote && hint > 0) return;
+  if (candidate.previewPractice || corrective || candidate.question.input !== "text" || candidate.audioNote && hint > 0) return;
   const { status, match } = evaluation.feedback;
   if (reveal && eligible.has(candidate.question.skill)) return candidate.question.skill;
   if (status !== "correct" && !(status === "incorrect" && hint === 0)) return;

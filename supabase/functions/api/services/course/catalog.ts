@@ -11,6 +11,7 @@ import { actions, travel } from "./n5-actions-travel.ts";
 import { integrated, readinessAssessment } from "./n5-readiness.ts";
 import { type Course, validateCourse } from "./model.ts";
 import n5References from "./n5-catalog.json" with { type: "json" };
+import { firstSteps, sectionOne } from "./firstSteps/index.ts";
 
 const writingEdition: Course = {
   id: "japanese-foundations", version: 1, level: "N5", title: "Japanese Foundations", completeEdition: false,
@@ -37,6 +38,7 @@ const optionalAudioEdition: Course = {
   }),
 };
 const published = [writingEdition, foundationsEdition, optionalAudioEdition];
+export const publishedVersions = (id: string) => published.filter(item => item.id === id).map(item => item.version);
 const writingBlueprint: Course = {
   ...optionalAudioEdition, version: 4, preview: true,
   chapters: [expandedWriting, ...optionalAudioEdition.chapters.slice(1).map(chapter => ({ ...chapter,
@@ -56,15 +58,20 @@ const expandedPreview: Course = {
 const versions = [...published, writingBlueprint, expandedPreview];
 versions.forEach(validateCourse);
 export function courseById(id: string, version?: number, preview = false) {
+  if (id === firstSteps.course.id) {
+    if (version === firstSteps.course.version) return firstSteps.course;
+    if (version === sectionOne.course.version || version === undefined && preview) return sectionOne.course;
+    return undefined;
+  }
   const editions = version !== undefined || preview ? versions : published;
   return editions.findLast(course => course.id === id && (version === undefined || course.version === version));
 }
-export function availability(): CourseAvailability[] {
+export function availability(firstStepsPreview = false): CourseAvailability[] {
   return ([
     ["N5", "Japanese Foundations"], ["N4", "Everyday Japanese"], ["N3", "Independent Japanese"],
     ["N2", "Advanced Japanese"], ["N1", "Japanese Mastery"],
   ] as const).map(([level, title]) => {
-    const course = published.find(item => item.level === level);
+    const course = level === "N5" && firstStepsPreview ? firstSteps.course : published.find(item => item.level === level);
     return { level, title, available: !!course, courseId: course?.id };
   });
 }

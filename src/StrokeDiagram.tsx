@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { View } from "react-native";
 import Svg, { Path } from "react-native-svg";
 import { apiRequest } from "./api";
+import { LoadingSpinner } from "./LoadingSpinner";
 import { between, Label, Link, Panel, T, Tap, useTheme } from "./ui";
 import { formatKanjiReadings, type KanjiReading } from "./libraryData";
 
@@ -17,7 +18,8 @@ export function StrokeDiagram({ character, readings = false }: { character: stri
   const paths = result.data?.stroke_order?.paths ?? [];
   const readingText = readings && result.data ? formatKanjiReadings(result.data.readings) : "";
   return <Panel>{readings && !!readingText && <T>{readingText}</T>}<Label>STROKE ORDER</Label>{paths.length ? <StrokeSequence key={character} character={character} paths={paths} />
-    : result.error ? <Link title="Retry stroke order" onPress={() => { void result.refetch(); }} /> : <T>{result.data ? "Stroke order is unavailable." : "Loading strokes…"}</T>}</Panel>;
+    : result.isFetching ? <LoadingSpinner label="Loading strokes…" />
+    : result.error ? <Link title="Retry stroke order" onPress={() => { void result.refetch(); }} /> : <T>Stroke order is unavailable.</T>}</Panel>;
 }
 
 export function StrokeSequence({ character, paths }: { character: string; paths: string[] }) {

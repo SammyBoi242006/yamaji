@@ -1,4 +1,6 @@
 import type { LearningLevel, LearningSubject } from "./learning.ts";
+import type { EducationalEvaluation } from "./education.ts";
+import type { LearnDuration, LearnPace } from "./learn.ts";
 
 export const skillLabels = {
   recognition: "Meaning recognition", meaning: "Meaning recall", onReading: "On’yomi recall", kunReading: "Kun’yomi recall",
@@ -10,7 +12,7 @@ export const skillLabels = {
 } as const;
 export type Skill = keyof typeof skillLabels;
 export type PlaybackRate = 0.5 | 0.75 | 1;
-export type KanaInputMode = "native" | "romaji-hiragana" | "romaji-katakana";
+export type KanaInputMode = "native" | "romaji-hiragana" | "romaji-katakana" | "kana-keys";
 type ReviewedAudio = { id: string; version: number; reviewed: true; license: string; duration?: number; speaker?: string;
   bytes?: number; md5?: string; provenance?: string; language?: "ja-JP" };
 export type JapaneseAudio =
@@ -42,6 +44,8 @@ export type SmartPreferences = {
   showReadings: boolean;
   largerText: boolean;
   prioritizeReviews: boolean;
+  learnPace?: LearnPace;
+  learnMinutes?: LearnDuration;
 };
 export type SmartQuestion = {
   template: string;
@@ -60,6 +64,8 @@ export type SmartQuestion = {
   audioExercise?: AudioExercise;
   responseStyle?: "japanese-sentence";
   assistedKana?: "hiragana" | "katakana" | "either";
+  kanaKeys?: string[];
+  previewAudio?: boolean;
   options?: { id: string; text: string }[];
 };
 export type SmartAnswer = string | string[];
@@ -90,9 +96,11 @@ export type SmartFeedback = {
   item?: { concept: string; skill: Skill; due: string; automatic: RatingName; final: RatingName };
   evaluator: number;
   questionVersion: number;
+  educational?: EducationalEvaluation;
 };
 export type SmartAssignment = {
   id: string; question: Omit<SmartQuestion, "template" | "concept" | "title">; hints: string[]; hintAvailable: boolean; reason: string; corrective: boolean; feedback?: SmartFeedback;
+  hintSound?: JapaneseAudio;
 };
 export type SmartSummary = {
   attempted: number; correct: number; partial: number; skipped: number; ungraded: number; newItems: number;

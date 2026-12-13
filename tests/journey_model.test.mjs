@@ -59,3 +59,41 @@ test("development records remain a bounded preview and existing pinned runs can 
   assert.equal(nodeState(node, unit, draft, progress).eligible, false);
   assert.equal(nodeState(node, unit, draft, { ...progress, active: { target: node.id, id: "saved" } }).status, "in-progress");
 });
+
+test("the First Steps preview has 89 steps across 14 units with five placement checkpoints", () => {
+  const preview = courseById("japanese-foundations-first-steps", undefined, true);
+  const roadmap = courseRoadmap(preview);
+  const [section, ...laterSections] = buildJourney(roadmap);
+  assert.deepEqual(section.units.map(unit => unit.nodes.length), [6, 6, 6, 6, 6, 6, 6, 6, 6, 7, 7, 6, 9, 6]);
+  assert.equal(laterSections.flatMap(item => item.units).length, 0);
+  const fresh = courseProgress(preview, false, [], 0);
+  const [unit1, unit2] = section.units;
+  assert.equal(nodeState(unit1.nodes[0], unit1, roadmap, fresh).status, "current");
+  assert.equal(nodeState(unit1.nodes[1], unit1, roadmap, fresh).eligible, false);
+  assert.equal(nodeState(unit1.nodes.at(-1), unit1, roadmap, fresh).eligible, true);
+  assert.equal(nodeState(unit2.nodes[0], unit2, roadmap, fresh).eligible, false);
+  const placement = section.units.filter(unit => unit.chapter.placement);
+  assert.deepEqual(placement.map(unit => unit.number), [6, 7, 12, 13, 14]);
+  for (const unit of placement) {
+    assert.equal(nodeState(unit.nodes.at(-1), unit, roadmap, fresh).eligible, true);
+    assert.equal(nodeState(unit.nodes[0], unit, roadmap, fresh).eligible, false);
+  }
+  assert.equal(courseById(preview.id, 1).chapters.length, 2);
+  assert(!roadmap.hasFinal);
+});
+
+test("a focused recommendation cannot unlock dependent lessons or replace a saved activity", () => {
+  const preview = courseById("japanese-foundations-first-steps", undefined, true);
+  const roadmap = courseRoadmap(preview);
+  const [unit] = buildJourney(roadmap)[0].units;
+  const [initial, next] = unit.nodes;
+  const previous = { kind: "lesson", target: initial.id, result: { passed: false } };
+  const progress = { ...courseProgress(preview, true, [previous], 0),
+    recommendation: { reason: "reassessment", message: "Practise the objectives that still need evidence." } };
+  assert.equal(nodeState(initial, unit, roadmap, progress).status, "reinforce");
+  assert.deepEqual(nodeState(next, unit, roadmap, progress).requirements, [initial.title]);
+  assert.equal(nodeState(next, unit, roadmap, progress).eligible, false);
+  const saved = { ...progress, active: { id: "pinned-run", target: initial.id } };
+  assert.equal(nodeState(initial, unit, roadmap, saved).status, "in-progress");
+  assert.equal(nodeState(next, unit, roadmap, saved).eligible, false);
+});

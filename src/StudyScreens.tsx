@@ -1,5 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { StrokeDiagram } from "./StrokeDiagram";
+import { LoadingScene } from "./LoadingScene";
+import { LoadingSpinner } from "./LoadingSpinner";
 import { apiRequest } from "./api";
 import { AppState, Modal, TextInput, View } from "react-native";
 import Slider from "@react-native-community/slider";
@@ -529,7 +531,7 @@ export function Quiz({
 
   return (
     <View style={{ gap: 14 }}>
-      {loading ? <Panel><T>Preparing your questions…</T></Panel> : !q ? (
+      {loading ? <LoadingScene label="Preparing your questions…" /> : !q ? (
         <Panel>
           <T>{error || "No questions are available for these subjects and levels yet."}</T>
           {!!error && <Button title="Try again" onPress={() => retry(value => value + 1)} />}
@@ -546,6 +548,7 @@ export function Quiz({
         <T display size={28}>{q.prompt}</T>
         <QuestionInput key={q.id} question={q} choice={choice} update={updateChoice} disabled={timedOut || mockExpired || grading} />
         {!exit && !!error && <T size={13} color={c.accent}>{error}</T>}
+        {grading && !exit && <LoadingSpinner label="Submitting your answers…" />}
         <Button
           title={grading ? "Submitting…" : answers.length + 1 === total || mockExpired ? "Submit quiz" : "Next question"}
           disabled={grading || (!hasAnswer && !timedOut && !mockExpired)}
@@ -565,6 +568,7 @@ export function Quiz({
               <T display size={25}>End this quiz?</T>
               <T color={c.muted}>Submit now to see your score. Unanswered questions count toward the total.</T>
               {!!error && deck && <T size={13} color={c.accent}>{error}</T>}
+              {grading && <LoadingSpinner label="Submitting your answers…" />}
               <Button title={grading ? "Submitting…" : "Submit and end"} disabled={!q || grading} onPress={() => { void submit(); }} />
               <Button title="End without submitting" plain disabled={grading} onPress={exit.leave} />
               <Button title="Keep practicing" plain onPress={stay} />

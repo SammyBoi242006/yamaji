@@ -7,13 +7,17 @@ import { T, row } from "./ui";
 import { JourneySheet } from "./journey/JourneySheet";
 import { formatResponse, inputModel } from "./lesson/AnswerArea";
 import { FeedbackPanel, LessonSummary } from "./lesson/LessonFeedback";
-import { ActivityInstruction, LessonAction, LessonEntrance, LessonHeader, LessonPanel, useLessonColors, useReducedMotion } from "./lesson/LessonUI";
+import { ActivityInstruction, LessonAction, LessonEntrance, LessonHeader, LessonPanel, useLessonColors } from "./lesson/LessonUI";
 import { canPlayExercise, QuestionActivity, questionPresentation } from "./lesson/QuestionActivity";
 import { readyKana } from "./lesson/japaneseInput";
 import { CourseMediaPreferences } from "./audio/preferences";
 import { preloadCourseAudio } from "./audioPlayback";
+import { CourseAudio } from "./CourseAudio";
 import { TeachingActivity } from "./lesson/TeachingActivity";
 import { useCourseRun } from "./lesson/useCourseRun";
+import { LoadingScene } from "./LoadingScene";
+import { LoadingSpinner } from "./LoadingSpinner";
+import { useReducedMotion } from "./theme/useReducedMotion";
 
 export function CourseActivity({ course, target, resume, timed, learner, token, readings, speed, autoplay = false,
   preferredInput = "native", download = true, speaking = true, done }: {
@@ -24,6 +28,7 @@ export function CourseActivity({ course, target, resume, timed, learner, token, 
   const c = useLessonColors();
   const reduced = useReducedMotion();
   const [sheet, show] = useState<"exit" | "hint">();
+  const [speakingIndex, setSpeakingIndex] = useState<number>();
   const scroller = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const typing = useRef(false);
   const session = useCourseRun({ course, target, resume, timed, learner, token, preferredInput });
@@ -41,6 +46,7 @@ export function CourseActivity({ course, target, resume, timed, learner, token, 
   const blocked = busy || offline || queued || seconds === 0;
   const playbackEnabled = !busy && seconds !== 0 && sheet !== "exit";
   const drafted = typeof answer === "string" ? !!answer.trim() : answer.some(Boolean);
+  const optionalSpeaking = speakingIndex === undefined ? undefined : run?.optionalPractice?.[speakingIndex];
   const pendingExit = !!run && !run.result && (queued || busy || drafted && !feedback || seconds !== undefined);
 
   function exit() {
@@ -69,12 +75,16 @@ export function CourseActivity({ course, target, resume, timed, learner, token, 
   const feedbackResponse = current && feedback ? formatResponse(current.question, feedback.original, presentation) : undefined;
   const retry = !busy && (offline || queued || seconds === 0 || !run && !!error);
   let primary: { title: string; press: () => void; disabled?: boolean } | undefined;
-  if (run?.result) primary = { title: "Back to journey", press: done };
+  if (optionalSpeaking) primary = { title: speakingIndex! + 1 < run!.optionalPractice!.length ? "Next word" : "Back to summary",
+    press: () => setSpeakingIndex(speakingIndex! + 1 < run!.optionalPractice!.length ? speakingIndex! + 1 : undefined) };
+  else if (run?.result) primary = { title: "Back to journey", press: done };
   else if (retry) primary = { title: seconds === 0 && !offline && !queued ? "Refresh assessment result" : "Retry sync", press: () => sync() };
-  else if (busy) primary = { title: state === "submitting" ? "Checking response…" : state === "advancing" ? "Opening next activity…" : "Syncing lesson…",
+  else if (busy && run && operation !== "hint") primary = { title: state === "submitting" ? "Checking response…" : state === "advancing" ? "Opening next activity…" : "Syncing lesson…",
     press: () => {}, disabled: true };
+  else if (busy) primary = undefined;
   else if (run?.document || feedback || (run && !current)) primary = {
-    title: "Continue", press: () => { void update("next"); }, disabled: blocked,
+    title: run?.preview && run.document?.title === "Welcome to Japanese" ? "Begin" : "Continue",
+    press: () => { void update("next"); }, disabled: blocked,
   };
   else if (current && input) primary = { title: run?.kind === "lesson" ? "Check answer" : "Record answer",
     press: () => { Keyboard.dismiss(); void update("answer"); }, disabled: !answerReady || blocked };
@@ -94,10 +104,18 @@ export function CourseActivity({ course, target, resume, timed, learner, token, 
           <T>{error || (queued ? "Sync to check whether your response was received." : "Your saved activity is available here. Reconnect to continue.")}</T>
         </LessonPanel>}
         <LessonEntrance key={identity} reduced={reduced}>
-          {run?.result ? <LessonSummary run={run} readings={readings} />
+          {run?.preview && <T size={12} color={c.muted}>{run.earlyAccess ? "First Steps · Early access" : "First Steps · Development preview"}</T>}
+          {optionalSpeaking ? <>
+            <TeachingActivity key={speakingIndex} content={optionalSpeaking} readings={readings} rate={initialRate} autoplay={false} enabled={playbackEnabled} />
+            <LessonAction secondary title="Skip speaking" press={() => setSpeakingIndex(undefined)} />
+          </>
+            : run?.result ? <><LessonSummary run={run} readings={readings} />
+              {!!run.optionalPractice?.length && <LessonAction secondary title="Optional speaking practice" press={() => setSpeakingIndex(0)} />}
+            </>
             : run?.document ? <TeachingActivity content={run.document} lessonKind={run.lessonKind} readings={readings} rate={initialRate}
               autoplay={autoplay} enabled={playbackEnabled} />
             : current && run ? <>
+              {!feedback && run.recommendation && <T size={13} color={c.caution}>{run.recommendation.message}</T>}
               <QuestionActivity run={run} answer={answer} change={session.change} blocked={busy || queued || seconds === 0 || sheet === "exit"}
                 playbackEnabled={playbackEnabled}
                 feedback={!!feedback} rate={initialRate} heard={session.heard} playbackCount={session.playbackCount}
@@ -106,7 +124,10 @@ export function CourseActivity({ course, target, resume, timed, learner, token, 
                   if (focused) revealAnswer();
                 }} />
               {!!feedback && <FeedbackPanel value={feedback} readings={readings} original={feedbackResponse} />}
-            </> : <ActivityInstruction label="Yamaji · Learn" title={run ? run.title : error ? "Lesson unavailable" : "Opening your lesson…"}
+              {!!feedback && run.contrast && <TeachingActivity content={run.contrast} lessonKind={run.lessonKind}
+                readings={readings} rate={initialRate} autoplay={false} enabled={playbackEnabled} />}
+            </> : !run && (!error || busy) ? <LoadingScene label="Opening your lesson…" />
+            : <ActivityInstruction label="Yamaji · Learn" title={run ? run.title : "Lesson unavailable"}
               instruction={run ? "Continue to the next activity." : undefined} />}
         </LessonEntrance>
       </ScrollView>
@@ -124,15 +145,16 @@ export function CourseActivity({ course, target, resume, timed, learner, token, 
             <T size={14} color={c.muted}>{optional ? "Skip " + optional : exercise ? exercise.optional ? "Skip listening" : "Pause lesson" : "Skip question"}</T>
           </Pressable>
         </View>}
-        <LessonAction title={primary.title} press={primary.press} disabled={primary.disabled} />
+        {busy && primary.disabled ? <LoadingSpinner label={primary.title} /> : <LessonAction title={primary.title} press={primary.press} disabled={primary.disabled} />}
       </View>}
     </View>
     {sheet === "hint" && current && <JourneySheet title={exercise ? "Transcript assistance" : "A little help"} eyebrow={run?.title ?? "Lesson"}
       close={() => show(undefined)} reducedMotion={reduced}>
       {!!current.hints.length && current.hints.map((hint, i) => <LessonPanel key={i}><T color={c.muted} size={13}>{exercise ? "Transcript" : 'Hint ' + (i + 1)}</T><T size={16}>{hint}</T></LessonPanel>)}
+      {current.hintSound && <CourseAudio audio={current.hintSound} label="Play hint sound" initialRate={initialRate} enabled={playbackEnabled} />}
       {!current.hints.length && <T>{exercise ? "Showing the transcript will record this response as assisted."
         : "Each available hint gives you more guidance. Responses with hints are recorded as assisted."}</T>}
-      {hintAvailable && <LessonAction title={busy ? "Loading hint…" : exercise ? "Show transcript" : current.hints.length ? "Show next hint" : "Show first hint"}
+      {operation === "hint" ? <LoadingSpinner label="Loading hint…" /> : hintAvailable && <LessonAction title={exercise ? "Show transcript" : current.hints.length ? "Show next hint" : "Show first hint"}
         disabled={blocked} press={() => { void update("hint"); }} />}
       {!!error && <T color={c.caution}>{error}</T>}
       <LessonAction secondary title="Back to activity" press={() => show(undefined)} />

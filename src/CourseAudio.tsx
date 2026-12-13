@@ -8,6 +8,7 @@ import type { AudioExercise, PlaybackRate, SmartFeedback } from "../supabase/fun
 import { preloadCourseAudio, startCoursePlayback, type Playback, type PlaybackSource, type PlaybackStatus } from "./audioPlayback";
 import { CourseMediaPreferences } from "./audio/preferences";
 import { useLessonColors } from "./lesson/LessonUI";
+import { LoadingSpinner } from "./LoadingSpinner";
 import { Chips, Label, T, Tap, row, useTheme } from "./ui";
 
 const labels: Record<AudioExercise["kind"], string> = {
@@ -79,6 +80,7 @@ export function CourseAudio({ audio, label = "Play Japanese", initialRate = 1, e
 
   useEffect(() => {
     setStatus({ state: "idle" });
+    callback.current.onStatus?.({ state: "idle" });
     markPlayed(false);
     if (enabled) preloadCourseAudio(source.current, download);
     return () => { ++session.current; void player.current?.stop(); player.current = undefined; };
@@ -113,7 +115,8 @@ export function CourseAudio({ audio, label = "Play Japanese", initialRate = 1, e
         <RotateCcw size={17} color={c.ink} /><T size={14}>Replay</T>
       </Tap>}
     </View>
-    {immersive && <T size={14} color={c.muted}>{loading ? "Loading audio…" : playing ? "Playing" : status.state === "paused" ? "Paused" : played ? "Listen again" : label}</T>}
+    {loading && !compact && <LoadingSpinner label="Loading audio…" />}
+    {immersive && !loading && <T size={14} color={c.muted}>{playing ? "Playing" : status.state === "paused" ? "Paused" : played ? "Listen again" : label}</T>}
     {!compact && timeline && <View style={{ gap: 4, width: "100%" }}>
       <View accessibilityRole="progressbar" accessibilityLabel="Audio playback progress" accessibilityValue={{ min: 0, max: 100, now: Math.floor(timeline.progress * 100) }}
         style={{ height: 5, borderRadius: 3, backgroundColor: c.line, overflow: "hidden" }}>

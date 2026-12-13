@@ -39,29 +39,37 @@ function Choice({ question, answer, change, disabled }: InputProps) {
   </View>;
 }
 
-const modeLabels = { native: "Keyboard", "romaji-hiragana": "Romaji → ひらがな", "romaji-katakana": "Romaji → カタカナ" } as const;
+const modeLabels = { native: "Keyboard", "romaji-hiragana": "Romaji → ひらがな", "romaji-katakana": "Romaji → カタカナ", "kana-keys": "Kana keys" } as const;
 
 function Typed({ question, answer, change, disabled, japanese, onTextFocus, inputMode = "native", chooseInput }: InputProps) {
   const c = useLessonColors();
   const sentence = question.responseStyle === "japanese-sentence";
   const [focused, focus] = useState(false);
   const raw = typeof answer === "string" ? answer : "";
-  const modes = (Object.keys(modeLabels) as KanaInputMode[]).filter(mode => allowsRomaji(question.assistedKana, mode));
+  const keys = inputMode === "kana-keys";
+  const modes = (Object.keys(modeLabels) as KanaInputMode[]).filter(mode => mode === "kana-keys" ? !!question.kanaKeys?.length : allowsRomaji(question.assistedKana, mode));
   return <View style={{ gap: 7 }}>
     {!!chooseInput && modes.length > 1 && !disabled && <Chips items={modes.map(mode => modeLabels[mode])}
       value={modeLabels[inputMode]} choose={label => {
         const mode = modes.find(item => modeLabels[item] === label);
         if (mode) chooseInput(mode);
       }} />}
-    <TextInput accessibilityLabel={japanese ? "Answer in Japanese" : "Answer"} testID="course-answer"
+    {keys ? <LessonPanel style={{ minHeight: 57 }}>
+      <View accessibilityLiveRegion="polite"><T size={22}>{raw || "Choose kana"}</T></View>
+      {!disabled && <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+        {question.kanaKeys?.map(glyph => <Option key={glyph} text={glyph} disabled={false} selected={false} press={() => change(raw + glyph)} />)}
+        <Option text="Delete" disabled={false} selected={false} press={() => change(Array.from(raw).slice(0, -1).join(""))} />
+      </View>}
+    </LessonPanel> : <TextInput accessibilityLabel={japanese || question.kanaKeys ? "Answer in Japanese" : "Answer"} testID="course-answer"
       value={raw} onChangeText={change} autoCapitalize="none" autoCorrect={false}
       editable={!disabled} maxLength={240} multiline={sentence} scrollEnabled
       onFocus={() => { focus(true); onTextFocus?.(true); }} onBlur={() => { focus(false); onTextFocus?.(false); }}
       placeholder={inputMode !== "native" ? "Type romaji" : japanese ? "日本語で入力" : "Type your answer"} placeholderTextColor={c.muted}
       style={{ minHeight: sentence ? 115 : 57, maxHeight: 186, backgroundColor: c.surface, borderColor: focused ? c.selection : c.line,
         borderWidth: focused ? 2 : 1, borderRadius: 13, padding: 13, color: c.ink, fontSize: sentence ? 23 : 20,
-        textAlignVertical: sentence ? "top" : "center" }} />
-    {inputMode !== "native" ? <View style={{ gap: 4 }}><T size={13} color={c.muted}>Kana preview · assisted practice</T>
+        textAlignVertical: sentence ? "top" : "center" }} />}
+    {keys ? <T size={13} color={c.muted}>Kana keys · assisted practice</T>
+      : inputMode !== "native" ? <View style={{ gap: 4 }}><T size={13} color={c.muted}>Kana preview · assisted practice</T>
       {!!raw && <T size={20} bold>{kanaPreview(raw, inputMode)}</T>}</View>
       : sentence && <T size={13} color={c.muted}>Add Japanese in your device’s keyboard settings to type kana and choose kanji.</T>}
   </View>;

@@ -1,5 +1,5 @@
 ﻿import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AccessibilityInfo, Animated, ScrollView, View } from "react-native";
+import { Animated, ScrollView, View } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useQuery } from "@tanstack/react-query";
 import ArrowUp from "lucide-react-native/icons/arrow-up";
@@ -7,6 +7,7 @@ import BookOpen from "lucide-react-native/icons/book-open";
 import ChevronDown from "lucide-react-native/icons/chevron-down";
 import ChevronLeft from "lucide-react-native/icons/chevron-left";
 import Flame from "lucide-react-native/icons/flame";
+import SlidersHorizontal from "lucide-react-native/icons/sliders-horizontal";
 import type { CourseAvailability, CourseProgress, CourseReference, CourseRoadmap, CourseRun, LessonBlock } from "../../supabase/functions/_shared/course";
 import { apiRequest } from "../api";
 import { type Level } from "../study";
@@ -15,9 +16,13 @@ import { cachedContent, progressKey, savedRunKey } from "./courseQueries";
 import { JourneyAction, JourneySheet } from "./JourneySheet";
 import { MilestoneMark, UnitPathSegment, useJourneyColors } from "./LearningPath";
 import { buildJourney, nodeKinds, nodeState, statusLabels, type Node, type Section, type Unit } from "./model";
+import { LearnPreferencesSheet } from "./LearnPreferencesSheet";
+import { LoadingScene } from "../LoadingScene";
+import { LoadingSpinner } from "../LoadingSpinner";
+import { useReducedMotion } from "../theme/useReducedMotion";
 
 type Launch = (course: string, target: string, resume?: string, timed?: boolean) => void;
-type Sheet = { kind: "levels" | "sections" | "guide" } | { kind: "node"; node: Node };
+type Sheet = { kind: "levels" | "courses" | "sections" | "units" | "guide" | "preferences" } | { kind: "node"; node: Node };
 
 export function LearnJourneyScreen({ level, token, learner, open, review, streak, brand, profile, visible }: {
   level: Level; token: string; learner: string; open: Launch; review: (level: Level) => void;
@@ -25,16 +30,14 @@ export function LearnJourneyScreen({ level, token, learner, open, review, streak
 }) {
   const c = useJourneyColors();
   const [selected, select] = useState<Level>("N5");
+  const [classicN5, setClassicN5] = useState(false);
   const [sheet, setSheet] = useState<Sheet>();
-  const [reducedMotion, setReducedMotion] = useState(true);
-  useEffect(() => {
-    let mounted = true;
-    void AccessibilityInfo.isReduceMotionEnabled().then(value => { if (mounted) setReducedMotion(value); }).catch(() => {});
-    const listener = AccessibilityInfo.addEventListener("reduceMotionChanged", setReducedMotion);
-    return () => { mounted = false; listener.remove(); };
-  }, []);
-  const catalogue = useQuery({ queryKey: ["courses"], queryFn: ({ signal }) => cachedContent<{ courses: CourseAvailability[] }>("/courses", signal) });
-  const edition = catalogue.data?.value.courses.find(item => item.level === selected);
+  const reducedMotion = useReducedMotion();
+  const catalogue = useQuery({ queryKey: ["courses"], queryFn: ({ signal }) =>
+    cachedContent<{ courses: CourseAvailability[]; firstSteps?: CourseAvailability }>("/courses", signal) });
+  const firstSteps = catalogue.data?.value.firstSteps;
+  const classic = catalogue.data?.value.courses.find(item => item.level === selected);
+  const edition = selected === "N5" && !classicN5 && firstSteps ? firstSteps : classic;
   const courseId = selected === "N5" && edition?.available ? edition.courseId : undefined;
   const metadata = useQuery({ queryKey: ["course-roadmap", courseId], enabled: !!courseId,
     queryFn: ({ signal }) => cachedContent<CourseRoadmap>('/courses/' + courseId, signal) });
@@ -65,16 +68,26 @@ export function LearnJourneyScreen({ level, token, learner, open, review, streak
           style={{ ...row, gap: 5, borderWidth: 1, borderColor: c.line, borderRadius: 10, minHeight: 44, paddingHorizontal: 10 }}>
           <T bold size={14}>{selected}</T><ChevronDown size={14} color={c.ink} />
         </Tap>
+        {!!course && (!course.preview || course.playablePreview) && <Tap label="Learning preferences" onPress={() => setSheet({ kind: "preferences" })}
+          style={{ minWidth: 44, minHeight: 44, alignItems: "center", justifyContent: "center" }}>
+          <SlidersHorizontal size={18} color={c.ink} />
+        </Tap>}
         {profile}
       </View>
     </View>
+    {selected === "N5" && firstSteps?.available && !!classic?.available && <Tap label={"Choose N5 course, " + edition?.title}
+      onPress={() => setSheet({ kind: "courses" })} style={{ ...row, gap: 6, minHeight: 44 }}>
+      <T bold>{edition?.title}</T><ChevronDown size={16} color={c.muted} />
+    </Tap>}
     {course ? <Journey key={course.id + "." + course.version} course={course} progress={progress.data} saved={saved.data ?? undefined}
       syncing={progress.isPending} syncError={!!progress.error} cached={!!metadata.data?.cached} retry={() => { void metadata.refetch(); void progress.refetch(); }}
       open={open} review={review} reducedMotion={reducedMotion} sheet={sheet} show={setSheet} close={close} />
-      : <View style={{ paddingVertical: 24, gap: 12 }}>
+      : selected === "N5" && (catalogue.isFetching || metadata.isFetching || !catalogue.data && !catalogue.error)
+        ? <ScrollView contentContainerStyle={{ paddingVertical: 12 }}><LoadingScene label="Opening your learning path…" /></ScrollView>
+        : <View style={{ paddingVertical: 24, gap: 12 }}>
         <T bold size={23}>{selected !== "N5" ? selected + " course is coming soon"
           : catalogue.error || metadata.error ? "Course outline unavailable"
-          : catalogue.data && !courseId ? "N5 course unavailable" : "Opening your learning path…"}</T>
+          : "N5 course unavailable"}</T>
         {selected !== "N5" && <><T color={c.muted}>Your {level} study preferences still apply in Practice and Smart Learning.</T>
           <JourneyAction title="Explore N5" onPress={() => select("N5")} /></>}
         {selected === "N5" && (catalogue.error || metadata.error || (catalogue.data && !courseId)) &&
@@ -86,6 +99,11 @@ export function LearnJourneyScreen({ level, token, learner, open, review, streak
         <T bold>{item}</T><T color={c.muted}>{item === "N5" ? "Structured course" : "Coming soon"}</T>
       </Tap>)}
     </JourneySheet>}
+    {sheet?.kind === "courses" && <JourneySheet title="Choose an N5 course" eyebrow="Learn" close={close} reducedMotion={reducedMotion}>
+      <JourneyAction title="First Steps" secondary={classicN5} onPress={() => { setClassicN5(false); close(); }} />
+      <JourneyAction title="Japanese Foundations" secondary={!classicN5} onPress={() => { setClassicN5(true); close(); }} />
+    </JourneySheet>}
+    {sheet?.kind === "preferences" && course && <LearnPreferencesSheet course={course.id} learner={learner} token={token} close={close} reducedMotion={reducedMotion} />}
   </View>;
 }
 
@@ -98,7 +116,9 @@ function Journey({ course, progress, saved, syncing, syncError, cached, retry, o
   const sections = useMemo(() => buildJourney(course), [course]);
   const units = useMemo(() => sections.flatMap(section => section.units), [sections]);
   const active = progress?.active;
-  const target = active?.target ?? (course.preview ? undefined : progress?.next);
+  const trackPreview = !course.preview || course.playablePreview;
+  const loadingProgress = trackPreview && syncing && !progress;
+  const target = active?.target ?? (trackPreview ? progress?.next : undefined);
   const positionTarget = target ?? (progress?.finalPassed && !course.preview ? "final" : undefined);
   const targetUnit = units.find(unit => unit.nodes.some(node => node.id === positionTarget) || (!!positionTarget && unit.challenge?.id === positionTarget));
   const recommended = targetUnit?.nodes.find(node => node.id === target) ?? (targetUnit?.challenge?.id === target ? targetUnit?.challenge : undefined);
@@ -185,15 +205,20 @@ function Journey({ course, progress, saved, syncing, syncError, cached, retry, o
         </View>
         <ChevronDown size={18} color={c.ink} />
       </Tap>
-      <T size={15}>{unit ? 'Unit ' + unit.number + ' · ' + unit.title : "Section preview"}</T>
+      {unit && course.playablePreview && section.units.length > 1 ? <Tap label={"Choose unit, Unit " + unit.number + ", " + unit.title}
+        style={{ ...between, minHeight: 44 }} onPress={() => show({ kind: "units" })}>
+        <T size={15} style={{ flex: 1 }}>{'Unit ' + unit.number + ' · ' + unit.title}</T>
+        <ChevronDown size={14} color={c.muted} />
+      </Tap> : <T size={15}>{unit ? 'Unit ' + unit.number + ' · ' + unit.title : "Section preview"}</T>}
       {unit && <>
-        {progress && !course.preview && <UnitProgress key={unit.id} value={completed / unit.nodes.length} reducedMotion={reducedMotion} />}
+        {progress && trackPreview && <UnitProgress key={unit.id} value={completed / unit.nodes.length} reducedMotion={reducedMotion} />}
         <View style={{ ...between, flexWrap: "wrap" }}>
-          <T size={13} color={c.muted} style={{ flexShrink: 1 }}>{course.preview ? "Development preview"
-            : progress ? completed + " of " + unit.nodes.length + " steps complete" : syncing ? "Loading progress…" : "Progress unavailable"}</T>
+          {!loadingProgress && <T size={13} color={c.muted} style={{ flexShrink: 1 }}>{!trackPreview ? "Development preview"
+            : progress ? completed + " of " + unit.nodes.length + " steps complete" : "Progress unavailable"}</T>}
           <Tap label={"Unit guide for " + unit.title} onPress={() => show({ kind: "guide" })}
             style={{ ...row, minHeight: 44, gap: 6 }}><BookOpen size={17} color={c.ink} /><T size={13} bold>Unit guide</T></Tap>
         </View>
+        {loadingProgress && <LoadingSpinner label="Loading progress…" />}
       </>}
     </View>
     {(syncError || cached) && <Tap onPress={retry} style={{ minHeight: 44, justifyContent: "center", paddingHorizontal: 8 }}>
@@ -210,19 +235,22 @@ function Journey({ course, progress, saved, syncing, syncError, cached, retry, o
       onLayout={event => { viewport.current = event.nativeEvent.layout.height; }}
       contentContainerStyle={{ paddingBottom: 18 }}>
       {unit ? <>
-        <UnitPathSegment unit={unit} states={states} current={target && !course.preview ? target : undefined}
+        {course.playablePreview && <T size={13} color={c.accent}>{course.earlyAccess ? "Early access" : "Development preview"}</T>}
+        <UnitPathSegment unit={unit} states={states} current={target && trackPreview ? target : undefined}
           fraction={fraction} position={position} open={showNode} />
         <View style={{ gap: 12 }}>
           {recommended && nextState?.eligible && (!active || active.target === recommended.id) && (unit === targetUnit) &&
             <View style={{ borderRadius: 16, borderWidth: 1, borderColor: c.line, backgroundColor: c.panel, padding: 14, gap: 8 }}>
-              <T size={13} color={c.muted}>{active ? "SAVED ACTIVITY" : "YOUR NEXT STEP"}</T>
+              <T size={13} color={c.muted}>{active ? "SAVED ACTIVITY" : progress?.recommendation ? "Recommended for you" : "YOUR NEXT STEP"}</T>
               <T bold size={23}>{recommended.title}</T>
               <T>{recommended.outcome}</T>
+              {progress?.recommendation && <T size={13} color={c.muted}>{progress.recommendation.message}</T>}
               <View style={{ ...between, flexWrap: "wrap" }}>
                 {recommended.lesson && <T size={13} color={c.muted}>{recommended.lesson.minutes} min</T>}
                 <T size={13} color={c.muted}>{nodeKinds[recommended.kind]}</T>
               </View>
-              <JourneyAction title={active ? "Resume activity" : recommended.lesson ? "Start lesson" : "Start assessment"} onPress={() => launch(recommended.id)} />
+              <JourneyAction title={active ? "Resume activity" : nextState.status === "reinforce" ? "Retry lesson" : recommended.lesson ? "Start lesson" : "Start assessment"}
+                onPress={() => launch(recommended.id)} />
               {!active && recommended.practiceMinutes && <JourneyAction secondary title={'Timed assessment · ' + recommended.practiceMinutes + ' min'} onPress={() => launch(recommended.id, true)} />}
             </View>}
           {unit.challenge && (!progress?.chapters.includes(unit.chapter.id) || active?.target === unit.challenge.id) &&
@@ -243,6 +271,12 @@ function Journey({ course, progress, saved, syncing, syncError, cached, retry, o
     </ScrollView>
     {sheet?.kind === "sections" && <SectionSelector sections={sections} current={section} course={course} progress={progress}
       close={close} reducedMotion={reducedMotion} choose={choose} />}
+    {sheet?.kind === "units" && <JourneySheet title="Choose a unit" eyebrow={section.title} close={close} reducedMotion={reducedMotion}>
+      {section.units.map(item => <Tap key={item.id} onPress={() => chooseUnit(item)} selected={item === unit}
+        label={"Unit " + item.number + ", " + item.title} style={{ minHeight: 52, padding: 12, borderRadius: 11, backgroundColor: item === unit ? c.panel : c.rail }}>
+        <T bold>{item.number} · {item.title}</T>
+      </Tap>)}
+    </JourneySheet>}
     {sheet?.kind === "guide" && unit && <UnitGuide unit={unit} course={course} close={close} reducedMotion={reducedMotion} />}
     {preview && previewUnit && <LessonPreview node={preview} state={nodeState(preview, previewUnit, course, progress)}
       course={course} active={active} progressLoaded={!!progress} fraction={fraction} reducedMotion={reducedMotion} close={close} launch={launch} />}
@@ -299,7 +333,7 @@ function SectionSelector({ sections, current, course, progress, close, reducedMo
   return <JourneySheet title="Choose a section" eyebrow="Your N5 journey" close={close} reducedMotion={reducedMotion}>
     {sections.map(section => {
       const steps = section.units.flatMap(unit => unit.nodes.map(node => nodeState(node, unit, course, progress)));
-      const status = !steps.length || course.preview ? "Development preview" : !progress ? "Progress unavailable"
+      const status = !steps.length || course.preview && !course.playablePreview ? "Development preview" : !progress ? "Progress unavailable"
         : steps.some(step => step.eligible) ? steps.filter(step => step.done).length + " of " + steps.length + " steps complete"
         : "Locked · " + steps.length + " steps";
       return <Tap key={section.number} selected={section === current} onPress={() => choose(section.number, section.units[0])}
@@ -327,22 +361,25 @@ function LessonPreview({ node, state, course, active, progressLoaded, fraction, 
     : state.requirements.length ? "Complete these activities to unlock this step."
     : "This step is currently unavailable.";
   const startLabel = state.status === "in-progress" ? "Resume activity" : node.lesson ? state.done ? "Review lesson" : state.status === "reinforce" ? "Retry lesson" : "Start lesson"
-    : state.done ? "Retry assessment" : node.practiceMinutes ? "Start untimed assessment" : "Start assessment";
+    : state.done ? "Retry assessment" : node.placement && state.status !== "current" ? "Try placement" : node.practiceMinutes ? "Start untimed assessment" : "Start assessment";
   return <JourneySheet title={node.title} eyebrow={nodeKinds[node.kind] + " · " + statusLabels[state.status]} close={close} reducedMotion={reducedMotion}>
     <T>{node.outcome}</T>
-    {!!node.lesson && <T size={14} color={c.muted}>{node.lesson.minutes} min</T>}
+    {!!(node.lesson?.minutes ?? node.minutes) && <T size={14} color={c.muted}>{node.lesson?.minutes ?? node.minutes} min</T>}
+    {node.placement && <T color={c.muted}>This checkpoint is resumable. Demonstrated kana skills can count toward earlier lessons.</T>}
     {state.status === "in-progress" && fraction !== undefined && <Meter value={100 * fraction} color={c.passed} />}
-    {state.status === "verified" && <T color={c.muted}>You demonstrated this lesson’s objectives in a chapter challenge.</T>}
+    {state.status === "verified" && <T color={c.muted}>{course.playablePreview
+      ? "You recognised these kana in the unit milestone." : "You demonstrated this lesson’s objectives in a chapter challenge."}</T>}
     {state.status === "reinforce" && <T color={c.muted}>Your previous attempt left some objectives to practise.</T>}
     {!state.eligible && <T color={c.muted}>{missing}</T>}
-    {!state.eligible && progressLoaded && !course.preview && state.requirements.map(title => <T key={title}>• {title}</T>)}
+    {!state.eligible && progressLoaded && (!course.preview || course.playablePreview) && state.requirements.map(title => <T key={title}>• {title}</T>)}
     {state.eligible && anotherActive && <T color={c.muted}>Finish your saved activity before starting another.</T>}
     {state.eligible && anotherActive && <JourneyAction title="Resume saved activity" onPress={() => launch(anotherActive.target)} />}
     {state.eligible && !anotherActive && <JourneyAction title={startLabel} onPress={() => launch(node.id)} />}
     {state.eligible && !active && !!node.practiceMinutes && <JourneyAction secondary title={'Timed assessment · ' + node.practiceMinutes + ' min'} onPress={() => launch(node.id, true)} />}
-    {!!node.lesson && <JourneyAction secondary title={references ? "Hide catalog entries" : "Show related catalog entries"} onPress={() => showReferences(value => !value)} />}
+    {!!node.lesson && !course.playablePreview && <JourneyAction secondary title={references ? "Hide catalog entries" : "Show related catalog entries"} onPress={() => showReferences(value => !value)} />}
     {references && <>
-      {!related.data && <T color={c.muted}>{related.error?.message ?? "Loading catalog entries…"}</T>}
+      {!related.data && (related.error && !related.isFetching ? <T color={c.muted}>{related.error.message}</T>
+        : <LoadingSpinner label="Loading catalog entries…" />)}
       {related.error && <JourneyAction secondary title="Retry catalog entries" onPress={() => { void related.refetch(); }} />}
       {related.data && !related.data.value.data.length && <T color={c.muted}>This lesson has no linked catalog entries.</T>}
       {related.data?.value.data.slice(0, limit).map(entry => <T key={entry.kind + ":" + entry.ref} size={14}>

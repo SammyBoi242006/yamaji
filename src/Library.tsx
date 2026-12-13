@@ -7,6 +7,7 @@ import ArrowUpRight from "lucide-react-native/icons/arrow-up-right";
 import ChevronRight from "lucide-react-native/icons/chevron-right";
 import Search from "lucide-react-native/icons/search";
 import { StrokeDiagram } from "./StrokeDiagram";
+import { LoadingSpinner } from "./LoadingSpinner";
 import { AudioButton } from "./StudyScreens";
 import { apiRequest } from "./api";
 import { collectionPage, grammarIndex, grammarTitle, levelCounts, libraryCount, pageSize, relatedWords, type Deck, type LibraryItem, type Shelf } from "./libraryData";
@@ -34,7 +35,8 @@ function LevelBadge({ level }: { level: Level }) {
 }
 
 function Loading({ error, retry }: { error?: string; retry: () => void }) {
-  return <Panel><T>{error || "Loading entries…"}</T>{error && <Link title="Try again" onPress={retry} />}</Panel>;
+  if (error) return <Panel><T>{error}</T><Link title="Try again" onPress={retry} /></Panel>;
+  return <LoadingSpinner label="Loading entries…" />;
 }
 
 function entryCount(total: number) {
@@ -133,7 +135,7 @@ export function Collection({ kind, scope, learned, back, open }: Shelf & { learn
         </View>
       </View>
     </Modal>}
-    {!result.data ? <Loading error={result.error?.message} retry={() => { void result.refetch(); }} /> :
+    {!result.data ? <Loading error={result.isFetching ? undefined : result.error?.message} retry={() => { void result.refetch(); }} /> :
       <FlatList key={columns + ":" + offset + ":" + search + ":" + topic} data={items} numColumns={columns} keyExtractor={i => i.id} keyboardShouldPersistTaps="handled"
         columnWrapperStyle={columns > 1 ? { gap: 8 } : undefined} contentContainerStyle={{ paddingBottom: 24, gap: 8 }}
         renderItem={({ item, index }) => <View style={{ width: columns === 1 ? "100%" : (width - 32 - (columns - 1) * 8) / columns }}>
@@ -161,7 +163,8 @@ function useExtras(item: LibraryItem) {
       return {};
     },
   });
-  return { ...result.data, error: result.error && !result.data ? "Related content could not be loaded." : undefined, retry: result.refetch };
+  return { ...result.data, loading: result.isFetching && !result.data,
+    error: result.error && !result.data && !result.isFetching ? "Related content could not be loaded." : undefined, retry: result.refetch };
 }
 
 function CardContent({ item, readings, speed, learned, toggle, word }: { item: LibraryItem; readings: boolean; speed: number; learned: string[]; toggle: (id: string) => void; word: (item: LibraryItem) => void }) {
@@ -188,8 +191,9 @@ function CardContent({ item, readings, speed, learned, toggle, word }: { item: L
     {pattern && !!item.formation && <Panel><Label>Formation</Label><T size={18}>{item.formation}</T>{!!item.notes && <T color={c.muted}>{item.notes}</T>}</Panel>}
     {item.subject === "Kanji" && !item.linkedKanji && <StrokeDiagram key={item.term} character={item.term} />}
     {example ? <Panel><Label>IN A SENTENCE</Label><T size={21}>{example}</T><T color={c.muted}>{extras.translation || item.translation}</T><AudioButton text={example} speed={speed} /></Panel> : null}
+    {!example && item.subject === "Vocabulary" && extras.loading && <LoadingSpinner label="Loading example sentence…" />}
     {item.subject === "Kanji" && !item.linkedKanji && <Panel><Tap onPress={() => setShowWords(v => !v)} style={{ ...between, minHeight: 44 }}><T bold>Words with {item.term}</T><T color={c.muted}>{extras.words?.length ?? "…"}  {showWords ? "−" : "+"}</T></Tap>
-      {showWords && (extras.words ? extras.words.length ? extras.words.map(entry => <Tap key={entry.id} onPress={() => word(entry)} style={{ ...between, minHeight: 52, borderTopWidth: 1, borderColor: c.line }}><View style={{ flex: 1 }}><T size={20}>{entry.term}</T><T size={13} color={c.muted}>{readings ? entry.reading + " · " : ""}{entry.meaning}</T></View><ChevronRight color={c.muted} size={17} /></Tap>) : <T>No linked words yet.</T> : !extras.error && <T>Loading words…</T>)}
+      {showWords && (extras.words ? extras.words.length ? extras.words.map(entry => <Tap key={entry.id} onPress={() => word(entry)} style={{ ...between, minHeight: 52, borderTopWidth: 1, borderColor: c.line }}><View style={{ flex: 1 }}><T size={20}>{entry.term}</T><T size={13} color={c.muted}>{readings ? entry.reading + " · " : ""}{entry.meaning}</T></View><ChevronRight color={c.muted} size={17} /></Tap>) : <T>No linked words yet.</T> : extras.loading && <LoadingSpinner label="Loading words…" />)}
     </Panel>}
     {extras.error && <Loading error={extras.error} retry={extras.retry} />}
   </View>;
@@ -205,7 +209,7 @@ export function LibraryDeck({ deck, ...props }: { deck: Deck; readings: boolean;
   const [selected, word] = useState<LibraryItem | null>(null);
   return <View style={{ gap: 12 }}>
     <View style={between}><Tap disabled={index === 0} onPress={() => setIndex(index - 1)} style={{ paddingVertical: 12 }}><T color={c.accent}>← Previous</T></Tap><T size={13}>{index + 1} of {deck.total.toLocaleString()}</T><Tap disabled={index + 1 >= deck.total} onPress={() => setIndex(index + 1)} style={{ paddingVertical: 12 }}><T color={c.accent}>Next →</T></Tap></View>
-    {item ? <CardContent key={item.id} item={item} {...props} word={word} /> : <Loading error={page.error?.message} retry={() => { void page.refetch(); }} />}
+    {item ? <CardContent key={item.id} item={item} {...props} word={word} /> : <Loading error={page.isFetching ? undefined : page.error?.message} retry={() => { void page.refetch(); }} />}
     {selected && <Modal transparent animationType="slide" onRequestClose={() => word(null)}><View style={{ flex: 1, justifyContent: "flex-end", backgroundColor: "rgba(0,0,0,0.48)", paddingTop: insets.top + 24 }}>
       <Pressable accessibilityLabel="Dismiss word" onPress={() => word(null)} style={{ position: "absolute", inset: 0 }} />
       <ScrollView style={{ flexGrow: 0, backgroundColor: c.bg, borderTopLeftRadius: 20, borderTopRightRadius: 20 }} contentContainerStyle={{ gap: 12, padding: 18, paddingBottom: insets.bottom + 20 }}><View style={between}><T display size={24}>Vocabulary</T><Link title="Close" onPress={() => word(null)} /></View><CardContent item={selected} {...props} word={word} /></ScrollView>

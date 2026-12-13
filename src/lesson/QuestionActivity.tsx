@@ -1,7 +1,7 @@
 ﻿import React from "react";
 import { View } from "react-native";
 import Headphones from "lucide-react-native/icons/headphones";
-import type { CourseRun, QuestionPresentation } from "../../supabase/functions/_shared/course";
+import type { ContextIllustration, CourseRun, QuestionPresentation } from "../../supabase/functions/_shared/course";
 import type { AudioExercise, KanaInputMode, PlaybackRate, SmartAnswer, SmartAssignment } from "../../supabase/functions/_shared/smart";
 import { audioExerciseLabel, CourseAudio } from "../CourseAudio";
 import { DialoguePlaybackPanel } from "../DialoguePlaybackPanel";
@@ -12,6 +12,14 @@ import { ActivityInstruction, JapaneseText, LessonPanel, useLessonColors } from 
 
 const blanks = /[_＿]{2,}|□+/u;
 const japanese = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u;
+const illustrations: Record<ContextIllustration, { symbol: string; label: string }> = {
+  flower: { symbol: "🌷", label: "A flower with a stem and leaves" },
+  mountain: { symbol: "⛰️", label: "A mountain" },
+  peach: { symbol: "🍑", label: "A peach" },
+  ear: { symbol: "👂", label: "An ear" },
+  river: { symbol: "🏞️", label: "A river flowing between two banks" },
+  coat: { symbol: "🧥", label: "A coat" },
+};
 
 export function canPlayExercise(audio?: AudioExercise) {
   if (!audio) return false;
@@ -33,8 +41,8 @@ function InlineBlank({ prompt }: { prompt: string }) {
   </View>;
 }
 
-function QuestionPrompt({ current, presentation, lessonKind, formal, rate, enabled, onPlayed, playbackCount }: {
-  current: SmartAssignment; presentation?: QuestionPresentation; lessonKind?: CourseRun["lessonKind"]; formal: boolean;
+function QuestionPrompt({ current, presentation, lessonKind, formal, assessmentPart, rate, enabled, onPlayed, playbackCount }: {
+  current: SmartAssignment; presentation?: QuestionPresentation; lessonKind?: CourseRun["lessonKind"]; formal: boolean; assessmentPart?: string;
   rate: PlaybackRate; enabled: boolean; onPlayed: (rate: PlaybackRate) => void;
   playbackCount: number;
 }) {
@@ -48,7 +56,7 @@ function QuestionPrompt({ current, presentation, lessonKind, formal, rate, enabl
   const isConversation = presentation?.kind === "conversation";
   const isKana = question.input === "choice" && question.options?.every(option => /^[\u3041-\u3096\u30a1-\u30fa]$/u.test(option.text));
   const stagedPrompt = !isBlank && question.responseStyle === "japanese-sentence" && !audio;
-  const label = formal ? "Assessment" : current.corrective ? "Reinforce · Try another example" : audio ? "Listen · " + audioExerciseLabel(audio)
+  const label = formal ? assessmentPart ?? "Assessment" : current.corrective ? "Reinforce · Try another example" : audio ? "Listen · " + audioExerciseLabel(audio)
     : isReading ? "Read · Comprehension" : isConversation ? "Practise · Conversation" : isBlank ? "Practise · Fill in the blank"
     : presentation?.kind === "correction" ? "Practise · Correct the sentence" : presentation?.kind === "matching" ? "Practise · Match the pairs"
     : isKana ? "Practise · Kana recognition" : question.input === "order" ? "Practise · Sentence construction"
@@ -57,6 +65,11 @@ function QuestionPrompt({ current, presentation, lessonKind, formal, rate, enabl
     <ActivityInstruction label={label} title={isBlank ? "Complete the sentence" : stagedPrompt ? "Write this in Japanese" : audio?.dialogue?.title ?? question.prompt}
       instruction={!stagedPrompt && !audio ? question.instruction : undefined} />
     {isBlank && <LessonPanel><InlineBlank prompt={question.prompt} /></LessonPanel>}
+    {presentation?.kind === "illustration" && <LessonPanel style={{ alignItems: "center", paddingVertical: 22 }}>
+      <View accessible accessibilityRole="image" accessibilityLabel={illustrations[presentation.scene].label}>
+        <T size={68}>{illustrations[presentation.scene].symbol}</T>
+      </View>
+    </LessonPanel>}
     {stagedPrompt && <LessonPanel><T size={24} bold style={{ lineHeight: 33 }}>{question.prompt}</T>
       {!!question.instruction && <T color={c.muted}>{question.instruction}</T>}
     </LessonPanel>}
@@ -70,11 +83,13 @@ function QuestionPrompt({ current, presentation, lessonKind, formal, rate, enabl
         onPlayed={onPlayed} rates={audio.rates} maxPlays={audio.maxPlays} plays={playbackCount} />
       {!!audio.dialogue.title && <T size={19} bold>{question.prompt}</T>}
       <T color={c.muted}>{question.instruction}</T>
+      {question.previewAudio && <T size={13} color={c.muted}>Device pronunciation · practice only</T>}
     </>}
     {audio && (!audio.dialogue || !available) && <LessonPanel style={{ alignItems: "center", paddingVertical: 17 }}>
       {!available && <><Headphones color={c.positive} size={26} /><T size={14} color={c.muted}>Audio is unavailable</T></>}
       {available && <CourseAudio audio={audio.audio} enabled={enabled} initialRate={rate} centered immersive
         label="Play audio" onPlayed={onPlayed} rates={audio.rates} maxPlays={audio.maxPlays} plays={playbackCount} />}
+      {question.previewAudio && <T size={13} color={c.muted}>{audio.audio.source === "device" && !audio.audio.script ? "Reviewed recording pending" : "Device pronunciation · practice only"}</T>}
       <T size={14} color={c.muted} style={{ textAlign: "center" }}>{available ? question.instruction
         : current.hintAvailable || current.hints.length ? "Use the transcript for assisted practice or skip this question." : "You can skip this question."}</T>
     </LessonPanel>}
@@ -93,12 +108,12 @@ export function QuestionActivity({ run, answer, change, blocked, playbackEnabled
   const input = inputModel(activity.question, presentation);
   const q = activity.question;
   const needsJapanese = q.responseStyle === "japanese-sentence" || !!q.audioExercise && q.audioExercise.kind === "dictation" ||
-    (q.input === "text" && !/English/i.test(q.instruction) && (japanese.test(q.prompt) || /Japanese|kana/i.test(q.instruction)));
+    (q.input === "text" && !/English|Latin letters|type the number/i.test(q.instruction) && (japanese.test(q.prompt) || /Japanese|kana/i.test(q.instruction)));
   if (!input) return <ActivityInstruction label="Lesson activity" title="This response format is unavailable"
     instruction="You can skip this question to continue the lesson." />;
   const AnswerArea = input.View;
   return <>
-    <QuestionPrompt current={activity} presentation={presentation} lessonKind={run.lessonKind}
+    <QuestionPrompt current={activity} presentation={presentation} lessonKind={run.lessonKind} assessmentPart={run.assessmentPart}
       formal={run.kind !== "lesson"} rate={rate} enabled={playbackEnabled && (!feedback || run.kind === "lesson")}
       onPlayed={feedback ? () => {} : heard} playbackCount={playbackCount} />
     {!feedback && <AnswerArea question={q} presentation={presentation} japanese={needsJapanese} answer={answer} change={change}

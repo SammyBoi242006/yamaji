@@ -8,6 +8,7 @@ import X from "lucide-react-native/icons/x";
 import { Button, Chips, Link, Panel, T, Tap, between, row, useTheme } from "./ui";
 import type { Store } from "./Journal";
 import { japaneseVoice } from "./audio/voice";
+import { LoadingSpinner } from "./LoadingSpinner";
 export { japaneseVoice } from "./audio/voice";
 
 const speeds = ["Very slow", "Slow", "Normal", "Fast", "Very fast"];
@@ -67,7 +68,9 @@ export function Pronunciation({ store, close }: { store: Store; close: () => voi
           <Slider accessibilityLabel="Speech speed" accessibilityValue={{ text: speeds[speed] }} minimumValue={0} maximumValue={4} step={1} value={speed} onValueChange={value => store.patch({ speed: value })} minimumTrackTintColor={c.accent} maximumTrackTintColor={c.line} thumbTintColor={c.accent} />
           <View style={between}><T size={12}>Very slow</T><T size={12}>Normal</T><T size={12}>Very fast</T></View>
         </Panel>
-        <View style={{ gap: 4 }}><T bold>Japanese voice</T><T color={c.muted}>{voice === undefined ? "Checking device…" : voice ? "Ready on this device" : "Install a Japanese voice in device settings."}</T></View>
+        <View style={{ gap: 4 }}><T bold>Japanese voice</T>{voice === undefined
+          ? <LoadingSpinner label="Checking Japanese voice…" />
+          : <T color={c.muted}>{voice ? "Ready on this device" : "Install a Japanese voice in device settings."}</T>}</View>
         {!!message && <T color={c.accent}>{message}</T>}
         <View style={{ ...between, flexWrap: "wrap" }}><Button title="Test voice" disabled={!voice} onPress={test} /><Link title="Voice settings" onPress={settings} /></View>
       </ScrollView>

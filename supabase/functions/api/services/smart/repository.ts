@@ -3,9 +3,13 @@ import { learningSubjects, type LearningLevel } from "../../../_shared/learning.
 import type { SmartFeedback, SmartMode, SmartPreferences } from "../../../_shared/smart.ts";
 import type { SmartCandidate } from "./evaluation.ts";
 import type { MasteryRow, Observation, ScheduleCandidate, Seen } from "./policy.ts";
+import { learnDurations, learnPaces } from "../../../_shared/learn.ts";
+import type { LearnPlan } from "../course/adaptive.ts";
 
 export const smartLevels = ["N5", "N4", "N3", "N2", "N1"] as const;
-export type SessionRow = { id: string; mode: SmartMode; status: "active" | "complete"; budget: number; preferences: SmartPreferences; bank: SmartCandidate[]; created_at: string; completed_at?: string; course_scope?: string };
+export type SessionRow = { id: string; mode: SmartMode; status: "active" | "complete"; budget: number; preferences: SmartPreferences & {
+  learnPlan?: LearnPlan; firstStepsCredit?: string[] };
+  bank: SmartCandidate[]; created_at: string; completed_at?: string; course_scope?: string };
 export type AssignmentRow = Seen & { id: string; snapshot: SmartCandidate; hint_count: number; introduced: boolean; answered_at: string | null };
 export type AttemptRow = { assignment_id: string; assistance: number; error_codes: string[]; confusion?: string | null; status: SmartFeedback["status"];
   submitted_at: string; evaluation: SmartFeedback; smart_assignments?: { concept: string; skill: Seen["skill"]; corrective: boolean } };
@@ -32,6 +36,8 @@ export function preferencePatch(value: unknown): Partial<SmartPreferences> | nul
       case "level": if (!patch.level || !smartLevels.includes(patch.level)) return null; break;
       case "dailyMinutes": if (!int(patch.dailyMinutes, 5, 120)) return null; break;
       case "sessionMinutes": if (!int(patch.sessionMinutes, 3, 30)) return null; break;
+      case "learnPace": if (!patch.learnPace || !learnPaces.includes(patch.learnPace)) return null; break;
+      case "learnMinutes": if (!patch.learnMinutes || !learnDurations.includes(patch.learnMinutes)) return null; break;
       case "newLimit": if (!int(patch.newLimit, 0, 30)) return null; break;
       case "answerPreference": if (!patch.answerPreference || !["flexible", "japanese", "english"].includes(patch.answerPreference)) return null; break;
       case "inputPreference": if (!patch.inputPreference || !["balanced", "typed", "choices"].includes(patch.inputPreference)) return null; break;
@@ -54,6 +60,12 @@ export async function preferences(db: SupabaseClient, learner: string): Promise<
   return { level: source?.target_level ?? "N5", dailyMinutes: source?.daily_goal_minutes ?? 15, sessionMinutes: 10, newLimit: 8,
     subjects: subjects.length > 1 ? subjects : ["Kanji", "Vocabulary", "Grammar", "Reading"], answerPreference: "flexible", inputPreference: "balanced",
     showHints: true, showReadings: true, largerText: false, prioritizeReviews: true, ...(preferencePatch(saved?.settings) ?? {}) };
+}
+
+export async function savePreferences(db: SupabaseClient, learner: string, patch: Partial<SmartPreferences>) {
+  const config = { ...await preferences(db, learner), ...patch };
+  result(await db.from("smart_preferences").upsert({ learner_id: learner, settings: config }));
+  return config;
 }
 
 export const sessionFields = "id,mode,status,budget,preferences,bank,created_at,completed_at";
@@ -86,7 +98,7 @@ export async function learningData(db: SupabaseClient, learner: string, now: num
       .eq("learner_id", learner).order("updated_at", { ascending: false }).limit(500),
     db.from("smart_reviews").select("concept,skill,due_at,snapshot", { count: "exact" }).eq("learner_id", learner).lte("due_at", stamp).order("due_at").limit(36),
     db.from("smart_attempts").select(attemptFields + ",smart_assignments!inner(concept,skill,corrective)").eq("learner_id", learner)
-      .eq("smart_assignments.corrective", false).order("submitted_at", { ascending: false }).limit(50),
+      .eq("smart_assignments.corrective", false).is("evaluation->educational->>preview", null).order("submitted_at", { ascending: false }).limit(50),
     db.from("smart_introductions").select("concept", { count: "exact", head: true }).eq("learner_id", learner).gte("introduced_at", midnight),
     Promise.all(introBatches.map(batch => db.from("smart_introductions").select("concept").eq("learner_id", learner).in("concept", batch))),
   ]);

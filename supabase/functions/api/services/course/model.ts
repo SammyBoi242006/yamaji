@@ -3,11 +3,14 @@ import type { LearningLevel, LearningSubject } from "../../../_shared/learning.t
 import type { Skill } from "../../../_shared/smart.ts";
 import type { SmartCandidate, TextPolicy } from "../smart/evaluation.ts";
 import { assessmentAudioAllowed } from "./audioPolicy.ts";
+import type { EducationalContent, Withdrawal } from "./courseEducation.ts";
 
-export type CourseQuestion = SmartCandidate & { objective: string; role: "recall" | "apply" | "repair" | "assessment"; presentation?: QuestionPresentation };
+export type CourseQuestion = SmartCandidate & { objective: string; role: "recall" | "apply" | "repair" | "assessment"; presentation?: QuestionPresentation;
+  beforeTeaching?: boolean; reserve?: boolean; courseReview?: boolean; assessmentPart?: string };
 export type Lesson = LessonRoadmap & { blocks: LessonBlock[]; questions: CourseQuestion[]; assessment: CourseQuestion[]; references: string[] };
-export type Chapter = Omit<ChapterRoadmap, "lessons"> & { lessons: Lesson[]; practiceAudio?: CourseQuestion[] };
-export type Course = Omit<CourseRoadmap, "chapters"> & { chapters: Chapter[]; final: CourseQuestion[]; completeEdition: boolean; requireCurrentFinal?: boolean };
+export type Chapter = Omit<ChapterRoadmap, "lessons"> & { lessons: Lesson[]; practiceAudio?: CourseQuestion[]; milestone?: Lesson };
+export type Course = Omit<CourseRoadmap, "chapters"> & { chapters: Chapter[]; final: CourseQuestion[]; completeEdition: boolean;
+  requireCurrentFinal?: boolean; educationalContent?: EducationalContent; withdrawals?: readonly Withdrawal[] };
 
 type Key = { objective: Objective; level: LearningLevel; subject: LearningSubject };
 export type Drill = (key: Key, role: CourseQuestion["role"], index: number) => CourseQuestion;
@@ -89,10 +92,10 @@ export function lessonGuide(course: Course, id: string) {
 }
 
 export function courseRoadmap(course: Course): CourseRoadmap {
-  const { id, version, level, title, description, preview, finalTitle } = course;
-  return { id, version, level, title, description, preview, finalTitle, hasFinal: course.completeEdition, chapters: course.chapters.map(chapter => ({
+  const { id, version, level, title, description, preview, playablePreview, earlyAccess, finalTitle } = course;
+  return { id, version, level, title, description, preview, playablePreview, earlyAccess, finalTitle, hasFinal: course.completeEdition, chapters: course.chapters.map(chapter => ({
     id: chapter.id, title: chapter.title, outcome: chapter.outcome, challenge: chapter.challenge, checkpointTitle: chapter.checkpointTitle,
-    practiceMinutes: chapter.practiceMinutes,
+    practiceMinutes: chapter.practiceMinutes, checkpointMinutes: chapter.checkpointMinutes, placement: chapter.placement,
     lessons: chapter.lessons.map(({ id, title, outcome, minutes, kind, objectives, requires, group }) => ({ id, title, outcome, minutes, kind, objectives, requires, group })),
   })) };
 }

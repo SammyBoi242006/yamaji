@@ -5,6 +5,8 @@ import { levels, type Level } from "./study";
 import { learningSubjects, type LearningSubject } from "../supabase/functions/_shared/learning";
 import { skillLabels, type PlaybackRate, type RatingName, type SmartAnswer, type SmartAssignment, type SmartDashboard, type SmartMode, type SmartPreferences, type SmartSession } from "../supabase/functions/_shared/smart";
 import { CourseAudio, TranscriptFeedback, audioExerciseLabel } from "./CourseAudio";
+import { LoadingScene } from "./LoadingScene";
+import { LoadingSpinner } from "./LoadingSpinner";
 import { Button, Chips, Item, Label, Meter, Panel, T, Tap, between, row, useTheme } from "./ui";
 
 const reasons: Record<string, string> = {
@@ -88,6 +90,7 @@ export function SmartLearning({ token, levelOverride }: { token: string; levelOv
         {!!summary.skills.length && <T color={c.muted}>{summary.skills.map(skill => skillLabels[skill]).join(" · ")}</T>}
         <T bold>Next up · {summary.recommendation}</T>
         {problem}
+        {busy && <LoadingSpinner label="Loading your learning plan…" />}
         <Button title="Back to Smart Learning" disabled={busy} onPress={() => { void run(async () => { await refresh(); setSession(undefined); }); }} />
       </Panel>;
     }
@@ -95,6 +98,7 @@ export function SmartLearning({ token, levelOverride }: { token: string; levelOv
       <Panel>
         <Label>{session.mode === "diagnostic" ? "PLACEMENT" : "SMART LEARNING"} · {session.completed} OF {session.budget}</Label>
         <Meter value={(100 * session.completed) / session.budget} />
+        {busy && <LoadingSpinner label="Updating your learning session…" />}
         {activity && <>
           <T color={c.muted}>{reasons[activity.reason] ?? "Practice"} · {skillLabels[activity.question.skill]} · {activity.question.level}</T>
           {!!activity.question.context && <T size={dashboard?.preferences.largerText ? 24 : 19}>{activity.question.context}</T>}
@@ -138,9 +142,9 @@ export function SmartLearning({ token, levelOverride }: { token: string; levelOv
       </View>
     </View>;
   }
-  if (!dashboard) return <Panel>{problem ?? <T>Loading your learning plan…</T>}
-    {error && <Button title="Try again" onPress={() => { void run(refresh); }} />}
-  </Panel>;
+  if (!dashboard) return error
+    ? <Panel>{problem}<Button title="Try again" onPress={() => { void run(refresh); }} /></Panel>
+    : <LoadingScene label="Loading your learning plan…" />;
   if (settings) return <Preferences settings={settings} change={setSettings} busy={busy} error={problem} cancel={() => setSettings(undefined)}
     save={() => { void run(async () => { await call<SmartPreferences>("/preferences", "PATCH", settings); await refresh(); setSettings(undefined); }); }} />;
   return <View style={{ gap: 14 }}>
@@ -151,6 +155,7 @@ export function SmartLearning({ token, levelOverride }: { token: string; levelOv
       <T>{dashboard.due} reviews due · {dashboard.today} of {dashboard.preferences.newLimit} new items today</T>
       <T color={c.muted}>{dashboard.mastered} skills mastered</T>
       {problem}
+      {busy && <LoadingSpinner label="Opening your learning session…" />}
       <Button disabled={busy} title={dashboard.active ? "Resume learning" : "Start learning"} onPress={() => { void start(); }} />
     </Panel>
     {!!dashboard.weak.length && <Panel><Label>SKILLS TO REVISIT</Label>{dashboard.weak.slice(0, 4).map(item => <View key={`${item.concept}:${item.skill}`} style={between}>
@@ -232,6 +237,7 @@ function Preferences({ settings, change, busy, error, cancel, save }: {
       <T style={{ flex: 1 }}>{label}</T><Switch accessibilityLabel={label} value={settings[key]} onValueChange={value => change({ ...settings, [key]: value })} />
     </View>)}
     {error}
+    {busy && <LoadingSpinner label="Saving learning preferences…" />}
     <View style={row}><Button title="Save preferences" disabled={busy} onPress={save} /><Button plain title="Cancel" disabled={busy} onPress={cancel} /></View>
   </Panel>;
 }

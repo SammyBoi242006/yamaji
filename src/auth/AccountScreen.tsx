@@ -1,16 +1,27 @@
-import React, { useEffect, useRef, useState } from "react";
-import { BackHandler, Keyboard, TextInput, View } from "react-native";
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import { BackHandler, Keyboard, StyleSheet, Text, TextInput, View } from "react-native";
+import ArrowLeft from "lucide-react-native/icons/arrow-left";
+import Eye from "lucide-react-native/icons/eye";
+import EyeOff from "lucide-react-native/icons/eye-off";
+import Svg, { Path } from "react-native-svg";
 import { authRedirect, socialSignIn } from "../api";
-import { supabase } from "./supabase";
-import { Panel, T, Tap, row, useTheme } from "../ui";
+import { supabase, supabaseReady } from "./supabase";
+import { Tap } from "../ui";
+import { AuthWordmark, authColors, authStyles } from "./AuthLayout";
+import { LoadingSpinner } from "../LoadingSpinner";
 
 type Mode = "login" | "signup";
 type Method = "email" | "google" | "apple";
-export function AccountScreen({ linkError, clearLinkError }: { linkError: string; clearLinkError: () => void }) {
-  const c = useTheme();
+export function AccountScreen({ linkError, clearLinkError, onBack }: {
+  linkError: string;
+  clearLinkError: () => void;
+  onBack: () => void;
+}) {
   const [mode, setMode] = useState<Mode>("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [focusedField, setFocusedField] = useState<"email" | "password" | null>(null);
   const [busy, setBusy] = useState<Method | null>(null);
   const locked = useRef(false);
   const [error, setError] = useState("");
@@ -19,9 +30,10 @@ export function AccountScreen({ linkError, clearLinkError }: { linkError: string
   const [appleEnabled, setAppleEnabled] = useState<boolean | undefined>();
   const passwordField = useRef<React.ComponentRef<typeof TextInput>>(null);
   const signup = mode === "signup";
-  const action = signup ? "Create account" : "Log in";
+  const action = signup ? "Sign up" : "Log in";
 
   useEffect(() => {
+    if (!supabaseReady) return;
     const controller = new AbortController();
     fetch(process.env.EXPO_PUBLIC_SUPABASE_URL + "/auth/v1/settings", {
       headers: { apikey: process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY || "" }, signal: controller.signal,
@@ -33,23 +45,29 @@ export function AccountScreen({ linkError, clearLinkError }: { linkError: string
     return () => controller.abort();
   }, []);
 
-  function switchMode(next: Mode) {
+  const switchMode = useCallback((next: Mode) => {
+    Keyboard.dismiss();
     setMode(next);
     setPassword("");
+    setShowPassword(false);
+    setFocusedField(null);
     setError("");
     setNotice("");
     setBrowserRetry(false);
     clearLinkError();
-  }
+  }, [clearLinkError]);
+
+  const goBack = useCallback(() => {
+    if (locked.current) return true;
+    if (signup) switchMode("login");
+    else onBack();
+    return true;
+  }, [onBack, signup, switchMode]);
+
   useEffect(() => {
-    const sub = BackHandler.addEventListener("hardwareBackPress", () => {
-      if (locked.current) return true;
-      if (!signup) return false;
-      switchMode("login");
-      return true;
-    });
+    const sub = BackHandler.addEventListener("hardwareBackPress", goBack);
     return () => sub.remove();
-  }, [signup]);
+  }, [goBack]);
 
   async function submit(method: Method, browser = false) {
     if (locked.current) return;
@@ -74,6 +92,7 @@ export function AccountScreen({ linkError, clearLinkError }: { linkError: string
         if (!data.session) {
           setMode("login");
           setPassword("");
+          setShowPassword(false);
           setNotice("Check your inbox at " + address + ". Open the confirmation link, then log in.");
         }
       } else {
@@ -89,37 +108,168 @@ export function AccountScreen({ linkError, clearLinkError }: { linkError: string
       setBusy(null);
     }
   }
-  const input = { backgroundColor: c.bg, borderColor: c.line, borderWidth: 1, borderRadius: 9, paddingHorizontal: 13, minHeight: 48, fontSize: 16, color: c.ink };
-  return <View style={{ gap: 18 }}>
-    <View style={{ gap: 7 }}><T color={c.accent} bold>Yamaji · 山路</T>
-      <T display size={36}>{signup ? "Create your account" : "Welcome back"}</T>
-      <T color={c.muted}>{signup ? "Start your Japanese study journal." : "Log in to your study journal."}</T>
-    </View>
-    <Panel>
-      {notice ? <T color={c.ink}>{notice}</T> : null}
-      <View style={{ gap: 6 }}><T bold>Email</T>
-        <TextInput accessibilityLabel="Email address" placeholder="you@example.com" placeholderTextColor={c.muted} style={input} value={email} onChangeText={setEmail} editable={!busy} autoCapitalize="none" autoCorrect={false} autoComplete="email" keyboardType="email-address" returnKeyType="next" onSubmitEditing={() => passwordField.current?.focus()} />
+  const alert = error || linkError || (!supabaseReady
+    ? "Supabase environment is missing. Add the project URL and publishable key, then restart Expo."
+    : "");
+  const VisibilityIcon = showPassword ? EyeOff : Eye;
+
+  return (
+    <View style={styles.content}>
+      <View style={styles.navigation}>
+        <Tap label={signup ? "Back to log in" : "Back to welcome"} disabled={!!busy} onPress={goBack} style={styles.back}>
+          <ArrowLeft size={20} color={authColors.text} />
+        </Tap>
+        <AuthWordmark />
       </View>
-      <View style={{ gap: 6 }}><T bold>Password</T>
-        <TextInput key={mode} ref={passwordField} accessibilityLabel="Password" style={input} value={password} onChangeText={setPassword} editable={!busy} secureTextEntry autoCapitalize="none" autoCorrect={false} autoComplete={signup ? "new-password" : "current-password"} returnKeyType="done" onSubmitEditing={() => void submit("email")} />
+
+      <View style={styles.heading}>
+        <Text accessibilityRole="header" style={styles.title}>{signup ? "Create your account" : "Log in to Yamaji"}</Text>
+        <Text style={styles.subtitle}>{signup ? "Start your Japanese study journey." : "Pick up where you left off."}</Text>
       </View>
-      <Tap label={action} disabled={!!busy} onPress={() => void submit("email")} style={{ minHeight: 49, backgroundColor: c.green, borderRadius: 9, justifyContent: "center", alignItems: "center" }}>
-        <T bold color="#FFF9E9">{busy === "email" ? (signup ? "Creating account…" : "Logging in…") : action}</T>
+
+      {busy && <LoadingSpinner color={authColors.accent} label={busy === "email" ? (signup ? "Signing up…" : "Logging in…") : busy === "google" ? "Opening Google…" : "Opening Apple…"} />}
+
+      <View style={styles.providers}>
+        {(["google", "apple"] as const).map(provider => {
+          const name = provider === "google" ? "Google" : "Apple";
+          const unavailable = provider === "apple" && appleEnabled === false;
+          const label = unavailable ? "Apple · Currently unavailable" : "Continue with " + name;
+          return (
+            <Tap key={provider} label={label} disabled={!!busy || unavailable} onPress={() => void submit(provider)} style={styles.provider}>
+              <View style={styles.providerIcon}><ProviderIcon provider={provider} /></View>
+              <Text style={styles.providerText}>{label}</Text>
+            </Tap>
+          );
+        })}
+        {browserRetry && (
+          <Tap disabled={!!busy} onPress={() => void submit("google", true)} style={styles.link}>
+            <Text style={styles.linkText}>Continue with Google in browser</Text>
+          </Tap>
+        )}
+      </View>
+
+      <View style={styles.divider}>
+        <View style={styles.line} />
+        <Text style={styles.dividerText}>or use email</Text>
+        <View style={styles.line} />
+      </View>
+
+      <View style={styles.form}>
+        {!!(alert || notice) && (
+          <Text accessibilityLiveRegion="polite" style={[styles.message, alert ? styles.error : styles.notice]}>{alert || notice}</Text>
+        )}
+        <View style={styles.field}>
+          <Text style={styles.label}>Email</Text>
+          <TextInput
+            accessibilityLabel="Email address"
+            placeholder="you@example.com"
+            placeholderTextColor={authColors.muted}
+            selectionColor={authColors.accent}
+            style={[styles.input, styles.fieldSurface, focusedField === "email" && styles.focused]}
+            value={email}
+            onChangeText={setEmail}
+            onFocus={() => setFocusedField("email")}
+            onBlur={() => setFocusedField(null)}
+            editable={!busy}
+            autoCapitalize="none"
+            autoCorrect={false}
+            autoComplete="email"
+            keyboardAppearance="dark"
+            keyboardType="email-address"
+            returnKeyType="next"
+            submitBehavior="submit"
+            onSubmitEditing={() => passwordField.current?.focus()}
+          />
+        </View>
+        <View style={styles.field}>
+          <Text style={styles.label}>Password</Text>
+          <View style={[styles.password, styles.fieldSurface, focusedField === "password" && styles.focused]}>
+            <TextInput
+              key={mode}
+              ref={passwordField}
+              accessibilityLabel="Password"
+              placeholder={signup ? "Create a password" : "Enter your password"}
+              placeholderTextColor={authColors.muted}
+              selectionColor={authColors.accent}
+              style={[styles.input, styles.passwordInput]}
+              value={password}
+              onChangeText={setPassword}
+              onFocus={() => setFocusedField("password")}
+              onBlur={() => setFocusedField(null)}
+              editable={!busy}
+              secureTextEntry={!showPassword}
+              autoCapitalize="none"
+              autoCorrect={false}
+              autoComplete={signup ? "new-password" : "current-password"}
+              keyboardAppearance="dark"
+              returnKeyType="done"
+              onSubmitEditing={() => void submit("email")}
+            />
+            <Tap label={showPassword ? "Hide password" : "Show password"} onPress={() => setShowPassword(visible => !visible)} style={styles.visibility}>
+              <VisibilityIcon color={authColors.muted} size={19} />
+            </Tap>
+          </View>
+        </View>
+        <Tap disabled={!!busy} onPress={() => void submit("email")} style={authStyles.primary}>
+          <Text style={authStyles.primaryText}>{action}</Text>
+        </Tap>
+      </View>
+
+      <Tap disabled={!!busy} onPress={() => switchMode(signup ? "login" : "signup")} style={styles.link}>
+        <Text style={styles.subtitle}>{signup ? "Already have an account? " : "New to Yamaji? "}<Text style={styles.linkText}>{signup ? "Log in" : "Sign up"}</Text></Text>
       </Tap>
-      {(error || linkError) ? <View accessibilityLiveRegion="polite" style={{ gap: 4 }}><T color={c.accent}>{error || linkError}</T>
-        {browserRetry && <Tap disabled={!!busy} onPress={() => void submit("google", true)} style={{ minHeight: 44, justifyContent: "center" }}><T color={c.accent} bold>Continue with Google in browser</T></Tap>}
-      </View> : null}
-    </Panel>
-    <View style={row}><View style={{ flex: 1, height: 1, backgroundColor: c.line }} /><T size={13} color={c.muted}>or</T><View style={{ flex: 1, height: 1, backgroundColor: c.line }} /></View>
-    <View style={{ gap: 8 }}>{(["google", "apple"] as const).map(provider => {
-      const name = provider === "google" ? "Google" : "Apple";
-      const unavailable = provider === "apple" && appleEnabled === false;
-      return <Tap key={provider} disabled={!!busy || unavailable} onPress={() => void submit(provider)} style={{ minHeight: 48, justifyContent: "center", alignItems: "center", backgroundColor: c.surface, borderWidth: 1, borderColor: c.line, borderRadius: 9 }}>
-        <T bold>{unavailable ? "Apple · Currently unavailable" : busy === provider ? "Opening " + name + "…" : "Continue with " + name}</T>
-      </Tap>;
-    })}</View>
-    <Tap disabled={!!busy} onPress={() => switchMode(signup ? "login" : "signup")} style={{ ...row, justifyContent: "center", minHeight: 46, flexWrap: "wrap" }}>
-      <T color={c.muted}>{signup ? "Already have an account?" : "New to Yamaji?"}</T><T bold color={c.accent}>{signup ? "Log in" : "Sign up"}</T>
-    </Tap>
-  </View>;
+    </View>
+  );
 }
+
+function ProviderIcon({ provider }: { provider: "google" | "apple" }) {
+  return provider === "google" ? (
+    <Svg width={19} height={19} viewBox="0 0 48 48">
+      <Path fill="#4285F4" d="M43.6 24.5c0-1.4-.1-2.8-.4-4.1H24v7.8h11a9.4 9.4 0 0 1-4.1 6.2v5h6.6c3.9-3.6 6.1-8.8 6.1-14.9Z" />
+      <Path fill="#34A853" d="M24 44c5.5 0 10.1-1.8 13.5-4.9l-6.6-5c-1.8 1.2-4.2 1.9-6.9 1.9-5.3 0-9.8-3.6-11.4-8.4H5.8v5.2A20 20 0 0 0 24 44Z" />
+      <Path fill="#FBBC05" d="M12.6 27.6a12 12 0 0 1 0-7.2v-5.2H5.8a20 20 0 0 0 0 17.6Z" />
+      <Path fill="#EA4335" d="M24 12c3 0 5.6 1 7.7 3l5.8-5.8A19.3 19.3 0 0 0 24 4 20 20 0 0 0 5.8 15.2l6.8 5.2C14.2 15.6 18.7 12 24 12Z" />
+    </Svg>
+  ) : (
+    <Svg width={19} height={19} viewBox="0 0 24 24">
+      <Path fill={authColors.text} d="M17.2 12.4c0-2.1 1.7-3.1 1.8-3.2-1-1.5-2.6-1.7-3.1-1.7-1.3-.2-2.5.7-3.2.7-.6 0-1.6-.7-2.7-.7-1.4 0-2.7.8-3.5 2.1-1.5 2.6-.4 6.4 1.1 8.5.7 1 1.5 2.1 2.6 2.1 1.1 0 1.5-.7 2.8-.7 1.2 0 1.6.7 2.7.7 1.2 0 1.9-1.1 2.6-2.1.8-1.2 1.2-2.4 1.2-2.5-.1 0-2.3-.9-2.3-3.2Zm-2.1-6.3c.6-.7 1-1.7.9-2.7-.9 0-1.9.6-2.6 1.3-.6.6-1.1 1.6-1 2.6 1 .1 2-.5 2.7-1.2Z" />
+    </Svg>
+  );
+}
+
+const styles = StyleSheet.create({
+  content: { paddingHorizontal: 28, paddingVertical: 24, gap: 20 },
+  navigation: { minHeight: 44, justifyContent: "center" },
+  back: {
+    position: "absolute", left: 0, top: 0, zIndex: 1, width: 44, height: 44,
+    borderWidth: 1, borderColor: authColors.divider, borderRadius: 16, alignItems: "center", justifyContent: "center",
+  },
+  heading: { alignItems: "center", gap: 6 },
+  title: { color: authColors.text, fontSize: 34, fontWeight: "700", letterSpacing: -1.15, textAlign: "center" },
+  subtitle: { color: authColors.muted, fontSize: 15, textAlign: "center" },
+  providers: { gap: 9 },
+  provider: {
+    minHeight: 49, borderRadius: 25, borderWidth: 1, borderColor: authColors.border,
+    backgroundColor: authColors.surface, alignItems: "center", justifyContent: "center",
+    paddingHorizontal: 43, paddingVertical: 10,
+  },
+  providerIcon: { position: "absolute", left: 16, top: 0, bottom: 0, justifyContent: "center" },
+  providerText: { color: authColors.text, fontSize: 14, fontWeight: "700", textAlign: "center" },
+  divider: { flexDirection: "row", alignItems: "center", gap: 12 },
+  line: { height: 1, flex: 1, backgroundColor: authColors.divider },
+  dividerText: { color: authColors.muted, fontSize: 13 },
+  form: { gap: 13 },
+  field: { gap: 6 },
+  label: { color: authColors.text, fontSize: 14, fontWeight: "700" },
+  fieldSurface: { borderWidth: 1, borderColor: authColors.border, borderRadius: 12, backgroundColor: authColors.surface },
+  focused: { borderColor: authColors.accent },
+  input: { minHeight: 52, paddingHorizontal: 14, paddingVertical: 12, fontSize: 16, color: authColors.text },
+  password: { flexDirection: "row", alignItems: "center" },
+  passwordInput: { flex: 1, minWidth: 0, paddingRight: 0 },
+  visibility: { minWidth: 46, alignSelf: "stretch", minHeight: 44, alignItems: "center", justifyContent: "center" },
+  link: { minHeight: 44, paddingVertical: 8, justifyContent: "center", alignItems: "center" },
+  linkText: { color: authColors.accent, fontSize: 15, fontWeight: "700", textDecorationLine: "underline" },
+  message: { padding: 12, borderRadius: 10, fontSize: 14, lineHeight: 20 },
+  error: { color: authColors.accent, backgroundColor: "#34232D" },
+  notice: { color: authColors.text, backgroundColor: authColors.surface },
+});

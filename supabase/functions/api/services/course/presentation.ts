@@ -36,7 +36,7 @@ export function presentTeachingBlock(target: string, block: LessonBlock): Lesson
 }
 
 export function practiceProgress(bank: CourseQuestion[], answered: CourseQuestion[], current: CourseQuestion) {
-  const core = (item: CourseQuestion) => item.role !== "repair" && !item.question.audioExercise?.optional;
+  const core = (item: CourseQuestion) => !item.courseReview && (item.previewPractice ? !item.reserve : item.role !== "repair" && !item.question.audioExercise?.optional);
   const planned = new Set(bank.filter(core).map(item => item.question.template));
   const completed = new Set(answered.map(item => item.question.template).filter(key => planned.has(key))).size;
   return { completed, total: planned.size, reinforcement: !core(current) };

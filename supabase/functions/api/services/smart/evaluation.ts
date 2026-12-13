@@ -1,6 +1,9 @@
 import { toHiragana } from "npm:wanakana@5.3.1";
 import type { PlaybackRate, Skill, SmartAnswer, SmartFeedback, SmartQuestion } from "../../../_shared/smart.ts";
 import { grade, type Check } from "../learningDeck.ts";
+import { fitsScript, normalizeEducational, semanticIntents, type Assessment, type EducationScope } from "../course/education.ts";
+import { assessmentAudioAllowed } from "../course/audioPolicy.ts";
+import type { MistakeCategory } from "../../../_shared/education.ts";
 
 export type TextPolicy = {
   format: "text";
@@ -13,6 +16,7 @@ export type TextPolicy = {
   allowRomaji?: boolean;
   allowGlossArticles?: boolean;
   ignoreSentencePunctuation?: boolean;
+  answerScript?: "hiragana" | "katakana";
   meaningOnly?: string[];
   evidence: { semantic?: Skill; japanese?: Skill; kana?: Skill };
   explanation: string;
@@ -28,6 +32,8 @@ export type SmartCandidate = {
   remediationFor?: string;
   prerequisites?: string[];
   audioNote?: Pick<NonNullable<SmartFeedback["audio"]>, "transcript" | "meaning" | "lines">;
+  education?: Assessment | EducationScope;
+  previewPractice?: boolean;
 };
 export type Evidence = { skill: Skill; weight: number; positive: boolean; independent: boolean };
 export type Evaluation = { feedback: SmartFeedback; evidence: Evidence[]; confusion?: string };
@@ -81,6 +87,11 @@ const errorBySkill: Partial<Record<Skill, string>> = {
   contextual: "CONTEXTUAL_MEANING_ERROR", comprehension: "READING_COMPREHENSION_ERROR", discrimination: "KANJI_VISUAL_CONFUSION",
   spelling: "SPELLING_ERROR", production: "VOCABULARY_PRODUCTION_ERROR", recognition: "KANJI_MEANING_CONFUSION",
 };
+const observedLegacyMistakes: Partial<Record<string, MistakeCategory>> = {
+  TENSE_ERROR: "tense", NEGATION_ERROR: "polarity", SMALL_TSU_ERROR: "gemination", SMALL_KANA_ERROR: "small_kana",
+  DAKUTEN_ERROR: "voicing", LONG_VOWEL_ERROR: "vowel_length", WRONG_WORD_SENSE: "meaning_confusion",
+  KANJI_VISUAL_CONFUSION: "visual_confusion", SPELLING_ERROR: "orthography",
+};
 
 function teaching(error: string) {
   if (error === "SMALL_TSU_ERROR") return "Small っ adds a consonant beat. がっこう has that beat, while がこう does not.";
@@ -94,23 +105,68 @@ function teaching(error: string) {
 
 export function evaluate(candidate: SmartCandidate, value: SmartAnswer | null, action: EvaluationAction, hint: number, corrective: boolean, rate?: PlaybackRate): Evaluation | null {
   const evaluation = gradeAnswer(candidate, value, action, hint, corrective);
-  if (!evaluation || !candidate.audioNote || action !== "answer" && action !== "reveal") return evaluation;
-  const assisted = hint > 0;
-  return {
-    ...evaluation,
-    evidence: assisted ? [] : evaluation.evidence,
-    feedback: {
-      ...evaluation.feedback,
-      demonstrated: assisted ? [] : evaluation.feedback.demonstrated,
-      reinforce: assisted ? [] : evaluation.feedback.reinforce,
-      notAssessed: assisted ? [candidate.question.skill] : evaluation.feedback.notAssessed,
-      audio: { ...candidate.audioNote, assisted, playbackRate: rate },
-    },
+  if (!evaluation) return null;
+  const { education, audioNote, question } = candidate;
+  const { feedback } = evaluation;
+  const revealing = hint > 0 && (!!audioNote || !!education && !("legacy" in education) && education.hints.slice(0, hint).some(item => item.revealsAnswer));
+  if (education && hint > 0) evaluation.evidence = evaluation.evidence.filter(item => item.positive && !revealing);
+  if (revealing) {
+    evaluation.evidence = [];
+    evaluation.confusion = undefined;
+    feedback.demonstrated = [];
+    feedback.reinforce = [];
+    feedback.notAssessed = [question.skill];
+  }
+  if (audioNote && feedback.status !== "invalid_question" && (action === "answer" || action === "reveal"))
+    feedback.audio = { ...audioNote, assisted: revealing, playbackRate: rate };
+  if (!education) return evaluation;
+  feedback.evaluator = 2;
+  const verdict = feedback.status === "partially_correct" ? "partially_demonstrated"
+    : feedback.status === "invalid_question" ? "unavailable" : feedback.status === "skipped" ? "uncertain" : feedback.status;
+  const objectiveDemonstrated = feedback.demonstrated.includes(question.skill);
+  const error = feedback.errors[0];
+  const category = verdict === "uncertain" || verdict === "unavailable" ? undefined : "legacy" in education
+    ? ["known_contrast", "reading_difference", "reading_without_spelling"].includes(feedback.match) ? observedLegacyMistakes[error] : undefined
+    : education.mode === "choice" ? education.distractors.find(item => item.mistake === error)?.mistake
+    : education.mode === "text" ? education.known.find(item => item.mistake === error)?.mistake : undefined;
+  feedback.educational = {
+    questionId: education.id, familyId: education.family, contentVersion: education.version, policyVersion: "legacy" in education ? 1 : 2,
+    objectiveId: education.objective, concepts: education.concepts, intent: education.intent, verdict,
+    semanticCorrectness: feedback.semantic === null ? semanticIntents.has(education.intent) ? "unknown" : "not_applicable" : feedback.semantic ? "correct" : "incorrect",
+    objectiveDemonstrated, missingSkills: [...new Set([...feedback.notAssessed, ...feedback.reinforce,
+      ...(!objectiveDemonstrated ? [question.skill] : [])])],
+    possibleMistakes: category ? [{ category, supportingEvidence: feedback.correction ?? feedback.normalized }] : [],
+    confusedWith: category ? evaluation.confusion : undefined,
+    method: feedback.match,
+    alternative: feedback.match.endsWith("_variant") ? feedback.accepted : undefined,
+    hintsUsed: hint,
+    answerRevealed: revealing || action === "reveal",
+    evidenceEligibility: action !== "answer" || verdict !== "correct" && verdict !== "incorrect" || corrective ? "none"
+      : hint > 0 ? "assisted" : !evaluation.evidence.length ? "none" : question.input !== "text" ? "recognition" : "independent",
   };
+  if (!("legacy" in education) && education.mode === "matching" && candidate.policy.format === "order" && Array.isArray(value) && education.slots) {
+    const tiles = candidate.policy.options;
+    feedback.educational.pairs = education.slots.map((cue, index) => ({ cue,
+      response: tiles[Number(value[index])] ?? "", correct: education.sequence[index] === value[index] }));
+  }
+  if (candidate.previewPractice) {
+    evaluation.evidence = [];
+    evaluation.confusion = undefined;
+    feedback.educational.preview = true;
+    if (question.previewAudio) {
+      feedback.educational.evidenceEligibility = "none";
+      feedback.educational.objectiveDemonstrated = false;
+      feedback.educational.missingSkills = [...new Set([...feedback.educational.missingSkills, question.skill])];
+      feedback.demonstrated = [];
+      feedback.reinforce = [];
+    }
+  }
+  return evaluation;
 }
 
 function gradeAnswer(candidate: SmartCandidate, value: SmartAnswer | null, action: EvaluationAction, hint: number, corrective: boolean): Evaluation | null {
   const { question: q, policy: p } = candidate;
+  const spec = candidate.education && !("legacy" in candidate.education) ? candidate.education : undefined;
   const text = typeof value === "string" ? value.trim() : "";
   const primary = q.skill;
   const readingSkill = primary === "reading" || primary === "onReading" || primary === "kunReading";
@@ -125,6 +181,13 @@ function gradeAnswer(candidate: SmartCandidate, value: SmartAnswer | null, actio
   };
   if (action === "report") return { feedback: { ...feedback, match: "reported_ambiguity", expected: "", errors: ["AMBIGUOUS_QUESTION"],
     explanation: "This question was flagged for review. It did not affect your score, mastery, or review schedule." }, evidence: [] };
+  const audioRequired = spec && ["auditory_recognition", "listening_comprehension", "dictation"].includes(spec.intent);
+  const speechPreview = candidate.previewPractice && q.previewAudio && q.audioExercise?.optional && q.audioExercise.audio.source === "device" &&
+    !!q.audioExercise.audio.script.trim();
+  if (audioRequired && !speechPreview && (!q.audioExercise || !assessmentAudioAllowed(q.audioExercise))) return { feedback: {
+    ...feedback, status: "invalid_question", match: "audio_unavailable", expected: "",
+    explanation: "The required audio is unavailable. This activity was left ungraded.",
+  }, evidence: [] };
   if (!expected || p.format === "choice" && new Set(p.options).size !== p.options.length) return { feedback: {
     ...feedback, status: "invalid_question", expected: "", errors: ["AMBIGUOUS_QUESTION"], explanation: "This question could not be graded reliably.",
   }, evidence: [] };
@@ -142,25 +205,36 @@ function gradeAnswer(candidate: SmartCandidate, value: SmartAnswer | null, actio
     if (status === "correct") feedback.accepted = text || feedback.normalized;
     if (skill && status === "correct") feedback.demonstrated = [skill];
     if (skill && status === "incorrect") feedback.reinforce = [skill];
-    const weight = p.format === "choice" ? (primary === "comprehension" ? evidencePolicy.contextual : evidencePolicy.recognition)
+    const weight = p.format === "choice" || spec?.mode === "matching" ? (primary === "comprehension" ? evidencePolicy.contextual : evidencePolicy.recognition)
       : p.format === "order" ? evidencePolicy.order : skill === "meaning" || skill === "contextual" ? evidencePolicy.meaning : evidencePolicy.production;
     return {
       feedback,
       evidence: skill && (status === "correct" || status === "incorrect") && !corrective ? [{
         skill, weight: weight * (evidencePolicy.assistance[hint] ?? 0) * confidence, positive: status === "correct",
-        independent: hint === 0 && p.format !== "choice",
+        independent: hint === 0 && (p.format === "text" || !candidate.education && p.format !== "choice"),
       }] : [],
     };
   }
 
   if (p.format !== "text") {
-    const graded = grade(p, value);
+    const selected = spec?.mode === "choice" ? String(q.options?.findIndex(item => item.id === value) ?? -1) : value;
+    const graded = grade(p, selected);
     if (!graded) return null;
     feedback.normalized = graded.choice;
-    if (graded.correct) return result("correct", 1, p.format, primary, 1);
+    if (graded.correct) {
+      if (spec && semanticIntents.has(spec.intent)) feedback.semantic = true;
+      return result("correct", 1, p.format, primary, 1);
+    }
     if (p.format === "order" && Array.isArray(value) && value.length < p.correct.length &&
         [p.correct, ...(p.alternatives ?? [])].some(sequence => value.every((id, i) => id === sequence[i]))) {
       return result("partially_correct", value.length / p.correct.length, "correct_prefix", undefined, 1, "WORD_ORDER_ERROR");
+    }
+    if (spec?.mode === "choice") {
+      const distractor = spec.distractors.find(item => item.id === value);
+      if (semanticIntents.has(spec.intent)) feedback.semantic = false;
+      const evaluation = result("incorrect", 0, "choice", primary, 1, distractor?.mistake);
+      feedback.correction = distractor?.explanation ?? spec.feedback.contrast;
+      return { ...evaluation, confusion: distractor?.concept };
     }
     const contrast = candidate.contrast?.find(item => item.answer === graded.choice);
     const diagnosed = result("incorrect", 0, p.format, primary, 1, contrast?.error ?? (p.format === "order" ? "WORD_ORDER_ERROR" : errorBySkill[primary] ?? "CONTEXT_INTERPRETATION_ERROR"));
@@ -168,7 +242,56 @@ function gradeAnswer(candidate: SmartCandidate, value: SmartAnswer | null, actio
   }
 
   if (typeof value !== "string") return null;
+  if (spec?.mode === "text") {
+    const normalized = normalizeEducational(text, spec.normalization);
+    feedback.normalized = normalized;
+    const accepts = (answer: string) => normalizeEducational(answer, spec.normalization) === normalized;
+    const forms = [spec.answer, ...spec.alternatives];
+    const accepted = forms.find(form => accepts(form.text) && spec.languages.includes(form.language) &&
+      spec.scripts.includes(form.script) && fitsScript(normalized, form.script));
+    if (accepted) {
+      if (semanticIntents.has(spec.intent)) feedback.semantic = true;
+      if (spec.constraints.construction || spec.constraints.register || spec.constraints.tense || spec.constraints.polarity) feedback.grammatical = true;
+      return result("correct", 1, accepted === spec.answer ? "canonical" : accepted.language === "en" && spec.answer.language === "ja" ?
+        "contextual_equivalent" : "curated_variant", primary, 1);
+    }
+    const known = spec.known.find(item => accepts(item.text));
+    if (known) {
+      feedback.semantic = known.semantic ?? null;
+      feedback.notAssessed = known.missing ?? [primary];
+      if (known.mistake === "polarity" || known.mistake === "tense" || known.mistake === "register" || known.mistake === "missing_component") feedback.grammatical = false;
+      const evaluation = result(known.verdict === "partial" ? "partially_correct" : "incorrect", known.verdict === "partial" ? 0.5 : 0,
+        "known_contrast", known.verdict === "incorrect" ? primary : undefined, 1, known.mistake);
+      feedback.correction = known.explanation;
+      return { ...evaluation, confusion: known.concept };
+    }
+    if (!spec.scripts.some(script => fitsScript(normalized, script))) {
+      feedback.explanation = "Use the language and writing system named in the instruction.";
+      return result("uncertain", null, "unsupported_script", undefined, 0);
+    }
+    if (spec.fallback === "closed") {
+      if (semanticIntents.has(spec.intent)) feedback.semantic = false;
+      const evaluation = result("incorrect", 0, "closed_answer", primary, 1);
+      if (candidate.previewPractice && spec.answer.script === "hiragana") {
+        const expected = Array.from(spec.answer.text);
+        const submitted = Array.from(normalized);
+        const differences = expected.flatMap((glyph, index) => glyph === submitted[index] ? [] :
+          [submitted[index] ? "Sound " + (index + 1) + " is " + glyph + ". You entered " + submitted[index] + "."
+            : "Sound " + (index + 1) + " is missing. Add " + glyph + "."]);
+        const extra = submitted.slice(expected.length).join("");
+        feedback.correction = [...differences, ...(extra ? ["Extra at the end: " + extra + "."] : [])].join(" ");
+      }
+      return evaluation;
+    }
+    feedback.explanation = "Yamaji could not verify this response. Try another wording or compare it with the reference.";
+    return result("uncertain", null, "unverified", undefined, 0);
+  }
   feedback.reading = p.reading;
+  if (p.answerScript && !fitsScript(normalizeEducational(text, "strict"), p.answerScript)) {
+    feedback.notAssessed = [primary];
+    feedback.explanation = `Give the reading in ${p.answerScript}. ${p.explanation}`;
+    return result("uncertain", null, "unsupported_script", undefined, 0);
+  }
   const normalize = (value: string) => {
     const japanese = normalizeJapanese(value);
     return p.ignoreSentencePunctuation ? japanese.replace(/[、。！？,.!?\s]/gu, "") : japanese;

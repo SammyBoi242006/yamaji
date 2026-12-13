@@ -55,10 +55,11 @@ import {
 } from "./src/Journal";
 import { Entry, Level, PracticeSkill, PracticeSubject, Session, Subject, streak } from "./src/study";
 import * as Linking from "expo-linking";
-import { AccountScreen } from "./src/auth/AccountScreen";
+import { SignedOutScreen } from "./src/auth/SignedOutScreen";
+import { LoadingScreen } from "./src/LoadingScene";
 import { OnboardingScreen } from "./src/auth/AuthScreens";
 import { apiRequest, completeAuthLink, endSession, loadProfile, saveProfile, type OnboardingProfile } from "./src/api";
-import { supabase, supabaseReady } from "./src/auth/supabase";
+import { supabase } from "./src/auth/supabase";
 import type { Session as AuthSession } from "@supabase/supabase-js";
 
 const tabs = ["Home", "Learn", "Library", "Practice", "Stats", "Settings"] as const;
@@ -488,14 +489,9 @@ function Workspace() {
       </SafeAreaView>
     </Theme.Provider>
   );
-  if (!authReady) return authFrame(<T color={c.muted}>Restoring your account...</T>);
-  if (!session) return authFrame(
-    <>
-      {!supabaseReady && <T color={c.accent}>Supabase environment is missing. Add the project URL and publishable key, then restart Expo.</T>}
-      <AccountScreen linkError={authError} clearLinkError={() => setAuthError("")} />
-    </>,
-  );
-  if (loadedUser !== session.user.id) return authFrame(<T color={c.muted}>Loading your study profile...</T>);
+  if (!authReady) return <LoadingScreen key="account" label="Restoring your account…" />;
+  if (!session) return <SignedOutScreen linkError={authError} clearLinkError={() => setAuthError("")} />;
+  if (loadedUser !== session.user.id) return <LoadingScreen key={session.user.id} label="Loading your study profile…" />;
   if (profileError && !profile) return authFrame(
     <View style={{ gap: 12 }}>
       <T display size={30}>We could not load your profile</T>
@@ -511,6 +507,7 @@ function Workspace() {
       onComplete={finishOnboarding}
     />,
   );
+  if (!store.ready) return <LoadingScreen key="journal" label="Opening your journal…" />;
   return (
     <Theme.Provider value={c}>
       <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }}>
@@ -530,7 +527,7 @@ function Workspace() {
         {stack.map((r, i) => r.name === "Learn" ? (
           <View key={i + r.name} style={{ flex: 1, display: i === stack.length - 1 ? "flex" : "none" }}>
             {!!store.error && <T color={c.accent}>{store.error}</T>}
-            {store.ready ? body(r) : <T>Opening your journal…</T>}
+            {body(r)}
           </View>
         ) : r.name === "Collection" ? (
           <View key={i + r.name} style={{ flex: 1, display: i === stack.length - 1 ? "flex" : "none" }}>{body(r)}</View>
@@ -599,7 +596,7 @@ function Workspace() {
                 </View>}
               </View>
               {!!store.error && <T color={c.accent}>{store.error}</T>}
-              {store.ready ? body(r) : <T>Opening your journal…</T>}
+              {body(r)}
             </View>
           </ScrollView>
         ))}

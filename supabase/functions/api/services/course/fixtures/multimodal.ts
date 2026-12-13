@@ -39,7 +39,7 @@ const vocabulary = authorLesson("N5", {
 });
 
 const daily = authorLesson("N5", {
-  id: "lab-daily-actions", title: "Hear familiar actions", kind: "listening", skill: "particle", subject: "Listening",
+  id: "lab-daily-actions", title: "Hear familiar actions", kind: "listening", skill: "particle", subject: "Grammar",
   concept: "course:n5:lab-daily-actions", outcome: "Understand a drink or meal and reproduce the action in a sentence.",
   blocks: [
     { kind: "example", title: "Every morning", japanese: beverage.transcript, english: beverage.meaning, audio: beverage.transcript, speechText: beverage.speechText },
@@ -69,7 +69,7 @@ const lines = [
 const dialogue: AudioDialogue = { id: "lab-cafe-a", version: 1, title: "At a Japanese café", allowLinePlayback: true,
   lines: lines.map(line => ({ id: line.id, speakerId: line.speakerId, speaker: line.speaker, audio: { source: "device", script: line.transcript } })) };
 const cafe = authorLesson("N5", {
-  id: "lab-cafe", title: "A café exchange", kind: "listening", skill: "listeningComprehension", subject: "Listening", concept: "course:n5:lab-cafe",
+  id: "lab-cafe", title: "A café exchange", kind: "listening", skill: "listeningComprehension", subject: "Vocabulary", concept: "course:n5:lab-cafe",
   outcome: "Identify a familiar item in a short order and respond politely.",
   blocks: [
     explain("A café order", "いらっしゃいませ is a greeting from the staff. An item followed by をください makes a polite request."),

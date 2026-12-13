@@ -1,5 +1,5 @@
-﻿import React, { useEffect, useRef, useState, type ReactNode } from "react";
-import { AccessibilityInfo, Animated, Easing, Pressable, View, type StyleProp, type ViewStyle } from "react-native";
+﻿import React, { useEffect, useRef, type ReactNode } from "react";
+import { Animated, Easing, Pressable, View, type StyleProp, type ViewStyle } from "react-native";
 import type { CourseRun, JapaneseSegment } from "../../supabase/functions/_shared/course";
 import X from "lucide-react-native/icons/x";
 import { dark, T, row, useTheme } from "../ui";
@@ -13,17 +13,6 @@ export function useLessonColors() {
     caution: night ? "#EBC5A6" : "#79432E", action: night ? "#DCE7D1" : c.button,
     actionInk: night ? "#223629" : c.onButton, focus: night ? "#9A5036" : c.accent, cream: "#FFF8E8",
   };
-}
-
-export function useReducedMotion() {
-  const [reduced, set] = useState(true);
-  useEffect(() => {
-    let live = true;
-    void AccessibilityInfo.isReduceMotionEnabled().then(value => { if (live) set(value); }).catch(() => {});
-    const listener = AccessibilityInfo.addEventListener("reduceMotionChanged", set);
-    return () => { live = false; listener.remove(); };
-  }, []);
-  return reduced;
 }
 
 export function LessonEntrance({ reduced, children }: { reduced: boolean; children: ReactNode }) {

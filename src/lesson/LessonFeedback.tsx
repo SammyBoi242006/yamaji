@@ -13,7 +13,7 @@ export function feedbackTitle(value: SmartFeedback) {
   if (value.match === "recorded") return "Response recorded";
   if (value.status === "correct") {
     if (value.match === "contextual_equivalent") return "Correct meaning";
-    if (["japanese_variant", "kana_variant", "romaji"].includes(value.match)) return "Correct · accepted alternative";
+    if (["japanese_variant", "kana_variant", "curated_variant", "romaji"].includes(value.match)) return "Correct · accepted alternative";
     return "Correct";
   }
   if (value.status === "partially_correct") return "Partly demonstrated";
@@ -60,7 +60,7 @@ export function FeedbackPanel({ value, original, readings }: { value: SmartFeedb
   return <LessonPanel style={{ backgroundColor: corrective ? c.correction : correct ? c.selected : c.raised }}>
     <View style={row} accessibilityLiveRegion="polite"><Icon size={20} color={tint} /><T bold size={19}>{feedbackTitle(value)}</T></View>
     {!deferred && <>
-      {!!response && (corrective || value.status === "uncertain" || value.match === "japanese_variant") &&
+      {!!response && (corrective || value.status === "uncertain" || ["japanese_variant", "curated_variant"].includes(value.match)) &&
         <View style={{ gap: 3 }}><T size={13} color={tint}>Your response</T>
           <FeedbackForm text={response} parts={diff && { glyphs: diff.original, prefix: diff.prefix, suffix: diff.suffix }} size={21} />
         </View>}
@@ -73,7 +73,11 @@ export function FeedbackPanel({ value, original, readings }: { value: SmartFeedb
       {!!value.correction && value.correction !== value.explanation &&
         <View style={{ borderTopWidth: 1, borderColor: c.line, paddingTop: 10 }}><T size={15}>{value.correction}</T></View>}
       {value.match === "contextual_equivalent" && <T size={13} color={tint}>This response demonstrated meaning.</T>}
-      {!!value.inputMode && value.inputMode !== "native" && <T size={13} color={tint}>Romaji conversion was used. Kana production was assisted.</T>}
+      {!!value.inputMode && value.inputMode !== "native" && <T size={13} color={tint}>{value.inputMode === "kana-keys"
+        ? "Kana keys were used. This response was assisted." : "Romaji conversion was used. Kana production was assisted."}</T>}
+      {!!value.educational?.pairs?.length && <View style={{ gap: 4 }}>
+        {value.educational.pairs.map(pair => <T key={pair.cue} color={tint}>{pair.cue} → {pair.response || "—"} · {pair.correct ? "Matched" : "Revisit"}</T>)}
+      </View>}
       {value.audio && <TranscriptFeedback audio={value.audio} />}
     </>}
   </LessonPanel>;
@@ -98,20 +102,43 @@ export function LessonSummary({ run, readings }: { run: CourseRun; readings: boo
         </Svg>
       </View>
       <View accessibilityRole="header"><T size={32} bold style={{ textAlign: "center" }}>
-        {result.passed ? run.kind === "lesson" ? "One step higher." : "Assessment passed" : "A step to revisit"}
+        {result.passed ? run.preview && run.target === "checkpoint:first-sounds" ? "Your first Japanese sounds."
+          : run.kind === "lesson" ? "One step higher." : "Assessment passed" : "A step to revisit"}
       </T></View>
       <T color={c.muted} style={{ textAlign: "center" }}>{result.passed && run.kind === "lesson" ? "Lesson complete · " : ""}{run.title}</T>
+      {result.passed && run.preview && run.target === "checkpoint:first-sounds" &&
+        <T color={c.muted} style={{ textAlign: "center" }}>You've taken your first step towards reading Japanese.</T>}
     </View>
     {result.total > 0 && <View style={{ ...row, flexWrap: "wrap" }}>
       <LessonPanel style={{ flex: 1, minWidth: 118 }}><T size={28} bold color={c.positive}>{result.accuracy}%</T><T color={c.muted}>Scored accuracy</T></LessonPanel>
       <LessonPanel style={{ flex: 1, minWidth: 118 }}><T size={28} bold color={c.positive}>{result.correct}/{result.total}</T><T color={c.muted}>Correct responses</T></LessonPanel>
     </View>}
-    {!!demonstrated.length && <View style={{ gap: 9 }}><T size={14} bold color={c.muted}>Objectives demonstrated</T>
+    {!!result.unverified?.length && <LessonPanel>
+      <T bold>Listening remains unverified</T>
+      <T color={c.muted}>Reviewed audio is pending. Your other results are saved.</T>
+    </LessonPanel>}
+    {!!result.sections?.length && <LessonPanel>
+      <T bold>Assessment coverage</T>
+      {result.sections.map(section => <View key={section.title} style={{ ...row, flexWrap: "wrap", justifyContent: "space-between" }}>
+        <T style={{ flex: 1, minWidth: 120 }}>{section.title}</T>
+        <T color={c.muted}>{section.total ? section.demonstrated + "/" + section.total + " verified" : ""}{section.unverified
+          ? (section.total ? " · " : "") + section.unverified + " audio pending" : ""}</T>
+      </View>)}
+    </LessonPanel>}
+    {!!demonstrated.length && !result.sections?.length && <View style={{ gap: 9 }}><T size={14} bold color={c.muted}>Objectives demonstrated</T>
       {demonstrated.map(id => <View key={id} style={{ ...row, alignItems: "flex-start" }}>
         <CheckCircle2 size={18} color={c.positive} /><T size={16} style={{ flex: 1 }}>{run.objectiveNames?.[id]}</T>
       </View>)}</View>}
     {!!revisit.length && <LessonPanel style={{ backgroundColor: c.correction }}><T size={14} bold color={c.caution}>Next focus</T>
       {revisit.map(id => <T size={16} key={id}>{run.objectiveNames?.[id]}</T>)}</LessonPanel>}
+    {result.learning && (result.learning.independent > 0 || result.learning.recognition > 0 || result.learning.assisted > 0 || !!result.learning.focus) &&
+      <LessonPanel><T bold>Practice evidence</T>
+        {!!result.learning.recognition && <T>{result.learning.recognition} recognition responses</T>}
+        {!!result.learning.independent && <T>{result.learning.independent} independent written responses</T>}
+        {!!result.learning.assisted && <T>{result.learning.assisted} responses with support</T>}
+        {!!result.learning.delayed && <T>{result.learning.delayed} successful responses after a delay</T>}
+        {!!result.learning.focus && <T color={c.muted}>{result.learning.focus.message}</T>}
+      </LessonPanel>}
     {!!result.skills?.length && <View style={{ gap: 8 }}><T bold>Assessment skills</T>
       {result.skills.map(item => <T key={item.skill}>{skillLabels[item.skill]} · {item.correct}/{item.total}{item.independent ? ' · ' + item.independent + ' independent' : ""}</T>)}
     </View>}

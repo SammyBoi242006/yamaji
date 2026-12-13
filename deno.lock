@@ -91,7 +91,8 @@
         "npm:react-native@0.88.1",
         "npm:react@19.3.0",
         "npm:ts-fsrs@^5.4.2",
-        "npm:typescript@~6.0.3"
+        "npm:typescript@~6.0.3",
+        "npm:wanakana@5.3.1"
       ]
     }
   }

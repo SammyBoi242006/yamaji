@@ -2,7 +2,7 @@
   "expo": {
     "name": "Yamaji",
     "slug": "yamaji-study",
-    "version": "0.1.2",
+    "version": "0.1.3",
     "scheme": "yamaji",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
@@ -11,7 +11,7 @@
     },
     "android": {
       "package": "app.yamaji.study",
-      "versionCode": 3,
+      "versionCode": 4,
       "allowBackup": false,
       "permissions": ["android.permission.RECORD_AUDIO"],
       "blockedPermissions": [

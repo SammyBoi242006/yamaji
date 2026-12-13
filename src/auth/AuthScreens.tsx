@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { BackHandler, Image, Keyboard, TextInput, View } from "react-native";
 import { Button, T, Tap, row, useTheme } from "../ui";
 import type { OnboardingProfile } from "../api";
+import { LoadingSpinner } from "../LoadingSpinner";
 
 const levels = ["N5", "N4", "N3", "N2", "N1"] as const;
 const goals = [5, 10, 15, 20, 30] as const;
@@ -70,6 +71,7 @@ export function OnboardingScreen({
         {step === 3 && goals.map(minutes => option(minutes + " minutes", goal === minutes, () => setGoal(minutes)))}
       </View>
       {!!error && <T color={c.accent}>{error}</T>}
+      {saving && <LoadingSpinner label="Saving your study profile…" />}
       <View style={{ ...row, justifyContent: "space-between" }}>
         {step > 0 ? <Tap label="Previous step" disabled={saving} onPress={() => setStep(step - 1)} style={{ minHeight: 44, justifyContent: "center" }}><T bold>Back</T></Tap> : <View />}
         <Button title={saving ? "Saving…" : step === 3 ? "Start learning" : "Continue"} disabled={!enabled} onPress={next} />

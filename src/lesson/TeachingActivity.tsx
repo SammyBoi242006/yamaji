@@ -10,7 +10,7 @@ import { SpeakingPractice } from "../SpeakingPractice";
 import { DialoguePlaybackPanel } from "../DialoguePlaybackPanel";
 import { StrokeSequence } from "../StrokeDiagram";
 import kanaStrokes from "../kana-strokes.json";
-import { T, between, row } from "../ui";
+import { T, between, row, Tap } from "../ui";
 import { ActivityInstruction, JapaneseText, LessonAction, LessonPanel, useLessonColors } from "./LessonUI";
 
 type Blocks = { [Block in LessonBlock as Block["kind"]]: Block };
@@ -53,7 +53,7 @@ function Kana({ content, readings, rate, autoplay, enabled }: Props<"kana">) {
         </View>
         <JapaneseText content={current.glyph} size={82} centered />
       </View>
-      {readings && <T bold size={23} color={c.muted}>{current.reading}</T>}
+      {(readings || content.showReading) && <T bold size={23} color={c.muted}>{current.reading}</T>}
       <Pronunciation script={current.audio ?? current.glyph} speechText={current.glyph} rate={rate} autoplay={autoplay} enabled={enabled} />
     </LessonPanel>
     <T size={16} style={{ lineHeight: 24 }}>{current.note ?? content.focus}</T>
@@ -61,7 +61,7 @@ function Kana({ content, readings, rate, autoplay, enabled }: Props<"kana">) {
       <T size={13} color={c.muted}>Read it in a word</T><JapaneseText content={example.word} size={24} /><T>{example.meaning}</T>
       <Pronunciation script={example.audio ?? example.word} rate={rate} autoplay={false} enabled={enabled} />
     </LessonPanel>)}
-    <View style={{ ...between, flexWrap: "wrap", columnGap: 5, rowGap: 5 }}>
+    {content.characters.length > 1 && <View style={{ ...between, flexWrap: "wrap", columnGap: 5, rowGap: 5 }}>
       {content.characters.length > 5 && <KanaArrow label="Previous kana" back disabled={selected === 0} press={() => choose(selected - 1)} />}
       {content.characters.slice(start, start + 5).map((item, i) => <Pressable key={item.glyph} accessibilityRole="button"
         accessibilityLabel={item.glyph} accessibilityState={{ selected: selected === start + i }} onPress={() => choose(start + i)}
@@ -70,7 +70,7 @@ function Kana({ content, readings, rate, autoplay, enabled }: Props<"kana">) {
         <T size={19} bold={selected === start + i}>{item.glyph}</T>
       </Pressable>)}
       {content.characters.length > 5 && <KanaArrow label="Next kana" disabled={selected === content.characters.length - 1} press={() => choose(selected + 1)} />}
-    </View>
+    </View>}
     {!!paths && <LessonAction secondary title={strokes ? "Hide stroke order" : "Show stroke order"} press={() => showStrokes(value => !value)} />}
     {strokes && paths && <StrokeSequence key={current.glyph} character={current.glyph} paths={paths} />}
   </>;
@@ -126,12 +126,69 @@ function Topic({ content, ...settings }: Props<"vocabulary">) {
   return <>
     <ActivityInstruction label={content.kind === "kanji" ? "Discover · Kanji" : "Discover · Vocabulary"} title={content.title} />
     <LessonPanel style={{ alignItems: "center", paddingVertical: 17 }}>
-      <JapaneseText content={[content.term]} readings={settings.readings} size={content.kind === "kanji" ? 67 : 49} centered />
+      <JapaneseText content={[content.term]} readings={settings.readings || !!content.breakdown} size={content.kind === "kanji" ? 67 : 49} centered />
       <T size={19} color={c.muted}>{content.meaning}</T>
       {!!content.audio && <Pronunciation script={content.audio} speechText={content.speechText ?? content.term.reading} {...settings} />}
     </LessonPanel>
     {!!content.note && <T size={16}>{content.note}</T>}
+    {!!content.breakdown && <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap" }}>
+      {content.breakdown.map((card, index) => <SoundCard key={index} card={card} {...settings} />)}
+    </View>}
     {!!content.example && <WorkedExample example={content.example} {...settings} autoplay={false} />}
+  </>;
+}
+
+function SoundCard({ card, rate, enabled }: Pick<Settings, "rate" | "enabled"> & { card: Blocks["sound-comparison"]["cards"][number] }) {
+  const c = useLessonColors();
+  return <LessonPanel style={{ minWidth: 96, flex: 1, alignItems: "center" }}>
+    <JapaneseText content={card.text} size={32} centered />
+    <T color={c.muted}>{card.reading}</T>
+    <CourseAudio audio={card.audio} label={"Play " + card.text} enabled={enabled} initialRate={rate} fixedRate={rate} centered />
+  </LessonPanel>;
+}
+
+function SoundComparison({ content, rate, enabled }: Props<"sound-comparison">) {
+  return <>
+    <ActivityInstruction label="Compare · Sounds" title={content.title} instruction={content.focus} />
+    <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+      {content.cards.map((card, index) => <View key={index} style={{ flexBasis: content.cards.length === 10 ? "46%" : "29%", flexGrow: 1 }}>
+        <SoundCard card={card} rate={rate} enabled={enabled} />
+      </View>)}
+    </View>
+  </>;
+}
+
+function WordScene({ content }: Props<"word-scene">) {
+  const c = useLessonColors();
+  const [index, selectPlace] = useState(0);
+  const [response, selectLabel] = useState<string>();
+  const place = content.places[index];
+  if (content.referenceOnly) return <>
+    <ActivityInstruction label="Read · In context" title={content.title} instruction={content.text} />
+    <LessonPanel>
+      {content.places.map(item => <View key={item.label} style={{ ...row, minHeight: 36, justifyContent: "space-between" }}>
+        <JapaneseText content={item.label} size={23} />
+        {!!item.meaning && <T color={c.muted}>{item.meaning}</T>}
+      </View>)}
+    </LessonPanel>
+  </>;
+  if (!place) return <ActivityInstruction label="Practise · In context" title={content.title} instruction="You matched the three labels." />;
+  const correct = response === place.label;
+  return <>
+    <ActivityInstruction label="Practise · In context" title={content.title} instruction={content.text} />
+    <LessonPanel><T bold>{place.meaning}</T>
+      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+        {content.places.map(({ label }) => <Tap key={label} label={label} onPress={() => selectLabel(label)} selected={label === response}
+          style={{ minWidth: 54, minHeight: 48, alignItems: "center", justifyContent: "center", backgroundColor: label === response ? c.selected : c.surface }}>
+          <JapaneseText content={label} size={23} />
+        </Tap>)}
+      </View>
+      {response && <View accessibilityLiveRegion="polite"><T>{correct ? "Correct. " + response + " fits here."
+        : response + " is for " + content.places.find(item => item.label === response)!.meaning.toLowerCase() + ". Try another label."}</T></View>}
+      {correct && <LessonAction secondary title={index === content.places.length - 1 ? "Finish matching" : "Next place"} press={() => {
+        selectPlace(index + 1); selectLabel(undefined);
+      }} />}
+    </LessonPanel>
   </>;
 }
 
@@ -193,6 +250,7 @@ function Unavailable() {
 const teaching: { [K in keyof Blocks]: React.ComponentType<Props<K>> } = {
   kana: Kana, explanation: Note, contrast: Note, summary: Note, table: Table, example: Example, passage: Example,
   listening: Example, speaking: Example, dialogue: Example, vocabulary: Topic, kanji: Topic, grammar: Grammar, conjugation: Conjugation,
+  "sound-comparison": SoundComparison, "word-scene": WordScene,
 };
 
 export function TeachingActivity(props: Settings & { content: LessonBlock }) {

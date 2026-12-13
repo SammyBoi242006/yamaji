@@ -5,6 +5,8 @@ import AudioLines from "lucide-react-native/icons/audio-lines";
 import BookOpen from "lucide-react-native/icons/book-open";
 import Check from "lucide-react-native/icons/check";
 import Flag from "lucide-react-native/icons/flag";
+import Headphones from "lucide-react-native/icons/headphones";
+import Keyboard from "lucide-react-native/icons/keyboard";
 import Languages from "lucide-react-native/icons/languages";
 import LibraryBig from "lucide-react-native/icons/library-big";
 import LockKeyhole from "lucide-react-native/icons/lock-keyhole";
@@ -20,7 +22,11 @@ const icons = {
   writing: Languages, vocabulary: LibraryBig, kanji: Languages, grammar: BookOpen, reading: BookOpen,
   listening: AudioLines, application: MessageCircle, checkpoint: Flag, challenge: ShieldCheck, final: Flag,
 };
-const writingGlyphs: Record<string, string> = { voicing: "が", "hira-voiced": "が", "small-kana": "っ", "hira-timing": "っ", "kata-voiced": "ガ", "kata-combinations": "ャ" };
+const writingGlyphs: Record<string, string> = { voicing: "が", "hira-voiced": "が", "small-kana": "っ", "hira-timing": "っ", "kata-voiced": "ガ", "kata-combinations": "ャ",
+  "vowel-family": "え", "meet-k-sounds": "か", "complete-k-family": "け" };
+const firstStepsIcons: Record<string, typeof AudioLines> = {
+  "remember-vowels": RotateCcw, "remember-k-sounds": RotateCcw, "listen-type-repeat": Keyboard, "understand-what-you-hear": Headphones,
+};
 
 export function useJourneyColors() {
   const c = useTheme();
@@ -61,7 +67,7 @@ const LearningNode = memo(function LearningNode({ node, state, current, fraction
   const locked = state.status === "locked" || state.status === "unpublished";
   const muted = locked || state.status === "unknown";
   const focused = current || state.status === "in-progress";
-  const Icon = icons[node.kind];
+  const Icon = firstStepsIcons[node.id] ?? icons[node.kind];
   const Marker = state.status === "in-progress" ? undefined : state.status === "verified" ? ShieldCheck
     : state.done ? Check : state.status === "reinforce" ? RotateCcw : locked ? LockKeyhole : undefined;
   const fill = focused ? c.current : state.done ? c.passed : muted ? c.locked : c.panel;

@@ -132,7 +132,7 @@ function checkedAnswer(body: unknown): { assignment: string; requestId: string; 
   const playbackRate = input.playbackRate;
   const playbackCount = input.playbackCount;
   const inputMode = input.inputMode ?? "native";
-  if (inputMode !== "native" && inputMode !== "romaji-hiragana" && inputMode !== "romaji-katakana") return null;
+  if (inputMode !== "native" && inputMode !== "romaji-hiragana" && inputMode !== "romaji-katakana" && inputMode !== "kana-keys") return null;
   if (playbackCount !== undefined && (typeof playbackCount !== "number" || !Number.isSafeInteger(playbackCount) || playbackCount < 0 || playbackCount > 1000)) return null;
   if (playbackRate !== undefined && playbackRate !== 0.5 && playbackRate !== 0.75 && playbackRate !== 1) return null;
   if (override !== undefined && (!override || !validRating(override.rating) || typeof override.reason !== "string" || !override.reason.trim() || override.reason.length > 100)) return null;
@@ -140,7 +140,7 @@ function checkedAnswer(body: unknown): { assignment: string; requestId: string; 
     override: override as { rating: RatingName; reason: string } | undefined };
 }
 
-export async function submit(db: SupabaseClient, learner: string, row: SessionRow, body: unknown, action: EvaluationAction) {
+export async function submit(db: SupabaseClient, learner: string, row: SessionRow, body: unknown, action: EvaluationAction, preview = false) {
   const input = checkedAnswer(body);
   if (!input || (action === "reveal" && row.mode === "diagnostic")) return problem(400, "INVALID_ATTEMPT", "Provide a valid activity and answer.");
   for (let retry = 0; retry < 2; retry++) {
@@ -164,10 +164,16 @@ export async function submit(db: SupabaseClient, learner: string, row: SessionRo
     }
     const inputAnswer = resolveCourseResponse(question, input.answer, inputMode);
     if (!inputAnswer) return problem(400, "INVALID_INPUT_MODE", "Complete your kana input or use your device keyboard.");
-    const answer = evaluate(assignment.snapshot, action === "answer" ? inputAnswer.answer : null, action, assignment.hint_count, assignment.corrective, input.playbackRate);
+    const candidate = preview && !assignment.snapshot.previewPractice ? { ...assignment.snapshot, previewPractice: true } : assignment.snapshot;
+    const answer = evaluate(candidate, action === "answer" ? inputAnswer.answer : null, action, assignment.hint_count, assignment.corrective, input.playbackRate);
     if (!answer) return problem(400, "INVALID_ANSWER", "Enter an answer in the requested format or skip the activity.");
     if (row.course_scope && action === "answer") noteCourseAssistance(answer, question, inputMode, input.playbackCount);
-    const target = inputAnswer.assisted ? null : reviewTarget(assignment.snapshot, answer, assignment.hint_count, assignment.corrective, action === "reveal");
+    if (answer.feedback.educational) {
+      answer.feedback.educational.attemptId = assignment.id;
+      answer.feedback.educational.environment = candidate.previewPractice ? "preview" : "production";
+    }
+    if (preview) { answer.evidence = []; answer.confusion = undefined; }
+    const target = inputAnswer.assisted ? null : reviewTarget(candidate, answer, assignment.hint_count, assignment.corrective, action === "reveal");
     const previous = target ? result<StoredReview | null>(await db.from("smart_reviews").select("schedule,revision,due_at,retention")
       .eq("learner_id", learner).eq("concept", assignment.concept).eq("skill", target).maybeSingle()) : null;
     const event = target && row.mode !== "diagnostic" ? scheduleReview(target, previous, answer, assignment.hint_count, Date.now(), input.override) : null;

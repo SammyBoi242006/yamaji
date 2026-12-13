@@ -30,3 +30,41 @@ The reference source is `supabase/functions/api/services/course/fixtures/multimo
 | F · Shadowing | 日本語を勉強します with device model audio, optional recording, review and deletion. |
 
 Device speech is the only authored Japanese audio source in this workspace. The service also accepts approved recorded, generated or registered bundled assets and temporary user recordings. No existing curriculum files were transcribed, synthesized or published as reviewed assets. Dictation metadata supports levels 1–6. This sample contains word and sentence dictation. Expanded difficulty banks, human reviewed recordings and comprehensive linguistic policy remain future authoring work.
+
+## Changed files
+
+| Area | Added | Updated |
+| --- | --- | --- |
+| Client audio | `src/audio/browserRecorder.ts`, `cache.ts`, `cachePolicy.ts`, `focus.ts`, `preferences.ts`, `useShadowRecording.ts`, `voice.ts`, `src/DialoguePlaybackPanel.tsx`, `src/SpeakingPractice.tsx` | `src/audioPlayback.ts`, `src/CourseAudio.tsx`, `src/Pronunciation.tsx` |
+| Player and preferences | `src/lesson/japaneseInput.ts` | `App.tsx`, `src/Journal.tsx`, `src/Learn.tsx`, `src/lesson/AnswerArea.tsx`, `LessonFeedback.tsx`, `QuestionActivity.tsx`, `TeachingActivity.tsx`, `useCourseRun.ts` |
+| Course and evaluator | `_shared/kanaInput.ts`, course `audioPolicy.ts` and `fixtures/multimodal.ts`, Smart `courseInput.ts` | Shared `course.ts` and `smart.ts`, course `model.ts`, `multimodal.ts`, `n5-syllabus.ts`, `presentation.ts`, `progression.ts`, `service.ts`, Smart `evaluation.ts` and `session.ts` |
+| Build | — | `package.json` and `package-lock.json` pin WanaKana 5.3.1. `app.json` declares Android microphone permission. The local generated Android manifest was corrected as well. |
+| Verification | `tests/course_playback.test.mjs`, `tests/phase3_audio.test.mjs`, `supabase/functions/api/services/course/phase3_multimodal_test.ts`, this report and 12 captures | — |
+
+## Verification and acceptance
+
+- **Passed** TypeScript, generated N5 catalog validation and 39 automated tests. The suite covered versioned cache keys, integrity and eviction rules, download deduplication, play and pause with simulated native events, stale callback cancellation, interruption, dialogue sequencing, transliteration, evidence boundaries, prior course editions and PostgreSQL-backed course progression. The database tests used PGlite.
+- **Passed in Edge** The actual lesson UI rendered with local fixtures. Verified sound recognition controls, missing-Japanese-voice recovery, transcript assistance, mixed-script dictation alternatives, incomplete romaji gating, live kana conversion, assisted feedback, and transcript visibility in the café dialogue. A denied microphone still allowed the learner to skip. A separate permission-granted run used a synthetic microphone input to exercise real browser recording, playback and local URL revocation on discard. Physical microphone and loudspeaker behavior remain unverified.
+- **Built and audited** Android and iOS Expo exports and the Android x86_64 debug APK. The APK installed on the Android test emulator, and Android reported the registered `android.permission.RECORD_AUDIO` permission. The prior attempt to start a native Metro fixture was blocked by local execution policy. An iOS device or simulator was unavailable. The native lesson playback, interruption, Japanese IME and microphone cases remain open.
+
+| Acceptance area | Status |
+| --- | --- |
+| Central ownership, cancellation, loading, errors and provider progress | Implemented. Simulated native events and real browser file playback covered the core transitions. Incoming calls, headphone changes and native audio-session behavior remain untested. |
+| Word and sentence pronunciation | Implemented for Japanese device voices and assigned assets. Edge did not expose a Japanese voice, so the missing-voice path was verified. Audible Japanese playback and iOS silent-mode behavior remain unverified. |
+| Listening, dictation and dialogue | Browser verification covered transcript-assisted sound recognition, dictation and dialogue. The activity contract also supports word recognition, audio meaning, sentence comprehension, practical details and appropriate replies. Development dialogue shares one TTS voice. Reviewed sound contrasts and formal audio require assets. |
+| Transcript policy, replay, language and evidence | Verified transcript hiding and assisted reveal, English meaning credit, accepted Japanese spelling alternatives and separate form requirements in the browser and automated tests. |
+| Native Japanese input and romaji assistance | Controlled native text input is wired, and browser typing and automated transliteration passed. Japanese IME composition and candidate selection await native verification. |
+| Cache and offline recovery | Implemented cache validation, eviction, earlier file reuse and preloading of current and next eligible teaching audio. Offline runs permit playback and edits to unqueued drafts while submission waits for sync. Native disk caching and airplane-mode playback remain unverified. |
+| Recording, privacy and comparison | Verified browser permission denial, synthetic capture, real playback and discard. Speaking is optional and provides self-comparison without a numeric evaluation. Native recording remains unverified. |
+| Journey, player and existing app | The Phase 1 path and Phase 2 player remain in use. The automated journey and course regressions passed. A browser regression also saved onboarding, opened all six workspace tabs and confirmed that the selected theme persisted after reload. The published inventory remains 39 teaching lessons. |
+
+The evaluator still uses authored alternatives and task-specific normalization. Phonetic transliteration does not correct spelling or infer kanji. It keeps incomplete consonants pending and preserves meaningful distinctions like small っ. For example, the literal katakana result of `koohii` is コオヒイ. Tests confirm that an English translation may receive meaning credit without establishing Japanese dictation accuracy.
+
+## Rendered captures
+
+- [Sound recognition](n5-multimodal-qa/01-sound-recognition.png) · [Missing audio](n5-multimodal-qa/02-dictation-unavailable.png)
+- [Dictation input](n5-multimodal-qa/03-dictation.png) · [Dictation feedback](n5-multimodal-qa/04-dictation-feedback.png)
+- [Romaji preview](n5-multimodal-qa/05-romaji-preview.png) · [Assisted evidence](n5-multimodal-qa/06-assisted-feedback.png)
+- [Café dialogue](n5-multimodal-qa/07-cafe-dialogue.png) · [Dialogue transcript](n5-multimodal-qa/08-dialogue-transcript.png)
+- [Shadowing](n5-multimodal-qa/09-shadowing.png) · [Microphone denied](n5-multimodal-qa/10-microphone-denied.png)
+- [Synthetic recording test](n5-multimodal-qa/11-shadowing-recording.png) · [Recording comparison](n5-multimodal-qa/12-recording-comparison.png)

@@ -75,10 +75,12 @@ export function useCourseRun({ course, target, resume, timed, learner, token, pr
   }
 
   function chooseInput(mode: KanaInputMode) {
-    if (locked.current || queued || feedback || run?.kind !== "lesson" || !allowsRomaji(current?.question.assistedKana, mode)) return;
+    if (locked.current || queued || feedback || run?.kind !== "lesson" ||
+        !(mode === "kana-keys" ? current?.question.kanaKeys?.length : allowsRomaji(current?.question.assistedKana, mode))) return;
     currentMode.current = mode;
     setInputMode(mode);
-    change(answer, mode);
+    const nextAnswer = mode === "kana-keys" && typeof answer === "string" && !Array.from(answer).every(glyph => current?.question.kanaKeys?.includes(glyph)) ? "" : answer;
+    change(nextAnswer, mode);
   }
 
   async function restoreDraft(value: CourseRun) {
@@ -92,7 +94,8 @@ export function useCourseRun({ course, target, resume, timed, learner, token, pr
         (typeof draft.answer === "string" || Array.isArray(draft.answer) && draft.answer.every((id: unknown) => typeof id === "string"))) {
         setAnswer(draft.answer);
         if (draft.inputMode === "native" || value.kind === "lesson" &&
-          (draft.inputMode === "romaji-hiragana" || draft.inputMode === "romaji-katakana") && allowsRomaji(value.activity.question.assistedKana, draft.inputMode)) {
+          ((draft.inputMode === "romaji-hiragana" || draft.inputMode === "romaji-katakana") && allowsRomaji(value.activity.question.assistedKana, draft.inputMode) ||
+            draft.inputMode === "kana-keys" && value.activity.question.kanaKeys?.length)) {
           currentMode.current = draft.inputMode;
           setInputMode(draft.inputMode);
         }
