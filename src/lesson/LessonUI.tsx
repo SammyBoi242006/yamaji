@@ -6,6 +6,11 @@ import { dark, T, row, useTheme } from "../ui";
 
 export function useLessonColors() {
   const c = useTheme();
+  if (c.library) return {
+    ...c, raised: c.wash, interactive: c.rail, selected: c.wash, selection: c.accent,
+    positive: c.accent, correction: c.rail, caution: c.ink, action: c.button,
+    actionInk: c.onButton, focus: c.accent, cream: c.surface,
+  };
   const night = c.bg === dark.bg;
   return { ...c, raised: night ? "#26392D" : "#E7EDE0", interactive: night ? "#304538" : "#ECF0E6",
     selected: night ? "#3B5741" : "#DCE8D6", selection: night ? "#ABC8A1" : "#4B7154",

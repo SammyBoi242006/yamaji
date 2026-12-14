@@ -1,7 +1,8 @@
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { Alert, Linking, Platform, Switch, View } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Pronunciation } from "./Pronunciation";
+import type { Progress } from "./kana";
 import { addReviewCard, rateReviewCard, type ReviewCards } from "./learningProgress";
 import type { Grade } from "ts-fsrs";
 import appConfig from "../app.json";
@@ -30,12 +31,18 @@ import {
   score,
   isCorrect,
   sessionTitle,
-  streak,
+  lessonStreak,
+  nextStreakCelebration,
+  streakActivity,
   Level,
   Session,
   Question,
 } from "./study";
 type Appearance = "Light" | "Dark" | "System";
+type StreakProgress = {
+  celebratedDay?: string; resetAt?: number; resetRequest?: string;
+  pending?: ReturnType<typeof lessonStreak>;
+};
 type Journal = {
   theme: Appearance;
   level: Level;
@@ -48,8 +55,30 @@ type Journal = {
   speed: number;
   learned: string[];
   history: Session[];
+  courseLessons: Record<string, Record<string, number>>;
+  kana: Record<string, Progress>;
+  streakProgress: Record<string, StreakProgress>;
   reviewCards: ReviewCards;
 };
+export function learnerActivity(data: Journal, learner: string) {
+  const practice = data.history.filter(s => !s.learner || s.learner === learner);
+  return streakActivity(practice, data.courseLessons[learner] ?? {}, data.streakProgress[learner]?.resetAt);
+}
+
+function credit(data: Journal, learner: string, id: string | undefined, time: number, now: number): Journal {
+  if (!learner || !Number.isFinite(time)) return data;
+  const lessons = data.courseLessons[learner] ?? {};
+  if (id && lessons[id] !== undefined) return data;
+  const progress = data.streakProgress[learner];
+  if (time < (progress?.resetAt ?? 0)) return data;
+  const activity = learnerActivity(data, learner);
+  const result = lessonStreak(activity.practice, activity.lessons, id, time);
+  const day = nextStreakCelebration(result, progress?.celebratedDay, new Date(now));
+  const updated = id ? { ...data, courseLessons: { ...data.courseLessons, [learner]: { ...lessons, [id]: time } } } : data;
+  if (!day || progress?.pending?.day === day) return updated;
+  return { ...updated, streakProgress: { ...updated.streakProgress, [learner]: { ...progress, pending: result } } };
+}
+
 const empty: Journal = {
   theme: "Light",
   level: "N5",
@@ -62,6 +91,9 @@ const empty: Journal = {
   speed: 2,
   learned: [],
   history: [],
+  courseLessons: {},
+  kana: {},
+  streakProgress: {},
   reviewCards: {},
 };
 const key = "yamaji.journal.v1";
@@ -99,40 +131,76 @@ export function useJournal() {
   function patch(value: Partial<Journal>) {
     set((previous) => ({ ...previous, ...value }));
   }
-  function finish(s: Session) {
+  function saveKana(learner: string, key: string, progress: Progress) {
+    const now = Date.now();
+    set(previous => {
+      const updated = { ...previous, kana: { ...previous.kana, [key]: progress } };
+      return previous.kana[key]?.session && !progress.session
+        ? credit(updated, learner, "kana:" + key + ":" + now, now, now) : updated;
+    });
+  }
+  function finish(s: Session, learner: string) {
+    const now = Date.now();
     set(previous => {
       if (previous.history.some(v => v.id === s.id)) return previous;
       const reviewCards = s.answers.reduce((cards, answer) =>
         answer.choice && !isCorrect(answer) ? addReviewCard(cards, answer.question, s.time) : cards, previous.reviewCards);
-      return { ...previous, history: [s, ...previous.history], reviewCards };
+      return { ...credit(previous, learner, undefined, s.time, now), history: [{ ...s, learner }, ...previous.history], reviewCards };
     });
   }
+  const recordLesson = useCallback((learner: string, run: string, time: number) => {
+    const now = Date.now();
+    set(previous => credit(previous, learner, run, time, now));
+  }, []);
+  const markStreakCelebrated = useCallback((learner: string, day: string) => {
+    set(previous => {
+      const progress = previous.streakProgress[learner];
+      if (progress?.pending?.day !== day) return previous;
+      return { ...previous, streakProgress: { ...previous.streakProgress, [learner]: { ...progress, pending: undefined, celebratedDay: day } } };
+    });
+  }, []);
+  const resetStreak = useCallback((learner: string, request: string) => {
+    const resetAt = Date.now();
+    set(previous => {
+      if (previous.streakProgress[learner]?.resetRequest === request) return previous;
+      return { ...previous, streakProgress: { ...previous.streakProgress, [learner]: { resetAt, resetRequest: request } } };
+    });
+  }, []);
   function addReview(question: Question) {
     const now = Date.now();
     set(previous => ({ ...previous, reviewCards: addReviewCard(previous.reviewCards, question, now) }));
   }
-  function rateReview(id: string, rating: Grade) {
+  function rateReview(id: string, rating: Grade, learner: string) {
     const now = Date.now();
     set(previous => {
       const card = previous.reviewCards[id];
       if (!card || card.schedule.due > now) return previous;
-      return { ...previous, reviewCards: { ...previous.reviewCards, [id]: rateReviewCard(card, rating, now) } };
+      const reviewCards = { ...previous.reviewCards, [id]: rateReviewCard(card, rating, now) };
+      const updated = { ...previous, reviewCards };
+      return Object.values(reviewCards).some(c => c.schedule.due <= now)
+        ? updated : credit(updated, learner, "reviews:" + now, now, now);
     });
   }
-  function toggle(id: string) {
-    set((p) => ({
-      ...p,
-      learned: p.learned.includes(id)
-        ? p.learned.filter((v) => v !== id)
-        : [...p.learned, id],
-    }));
+  function toggle(id: string, learner: string) {
+    const now = Date.now();
+    set(previous => {
+      if (previous.learned.includes(id)) {
+        return { ...previous, learned: previous.learned.filter(value => value !== id) };
+      }
+      const updated = { ...previous, learned: [...previous.learned, id] };
+      return credit(updated, learner, "card:" + id + ":" + new Date(now).toDateString(), now, now);
+    });
   }
   return {
     data,
     ready,
     error,
     patch,
+    saveKana,
     finish,
+    recordLesson,
+    markStreakCelebrated,
+    resetStreak,
     addReview,
     rateReview,
     toggle,
@@ -223,12 +291,13 @@ export function Statistics({
   );
 }
 export function Profile({
-  data, name,
+  data, name, streakDays,
   achievements,
   settings,
 }: {
   data: Journal;
   name: string;
+  streakDays: number;
   achievements: () => void;
   settings: () => void;
 }) {
@@ -246,7 +315,7 @@ export function Profile({
           {xp} XP earned · {100 - (xp % 100)} XP to the next level
         </T>
         <T>
-          {data.history.length} sessions · {streak(data.history)} day streak
+          {data.history.length} sessions · {streakDays} day streak
         </T>
       </Panel>
       <Panel>

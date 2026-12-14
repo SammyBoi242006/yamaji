@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { queryOptions, useQuery } from "@tanstack/react-query";
 import { View } from "react-native";
 import Svg, { Path } from "react-native-svg";
 import { apiRequest } from "./api";
@@ -7,14 +7,18 @@ import { LoadingSpinner } from "./LoadingSpinner";
 import { between, Label, Link, Panel, T, Tap, useTheme } from "./ui";
 import { formatKanjiReadings, type KanjiReading } from "./libraryData";
 
-export function StrokeDiagram({ character, readings = false }: { character: string; readings?: boolean }) {
-  const result = useQuery({
+export function strokeOrder(character: string) {
+  return queryOptions({
     queryKey: ["library", "stroke-order", character],
     queryFn: async ({ signal }) => {
       const { data } = await apiRequest<{ data: { readings: KanjiReading[]; stroke_order: { paths: string[] } | null } }>("/kanji/" + encodeURIComponent(character), undefined, { signal });
       return data;
     },
   });
+}
+
+export function StrokeDiagram({ character, readings = false }: { character: string; readings?: boolean }) {
+  const result = useQuery(strokeOrder(character));
   const paths = result.data?.stroke_order?.paths ?? [];
   const readingText = readings && result.data ? formatKanjiReadings(result.data.readings) : "";
   return <Panel>{readings && !!readingText && <T>{readingText}</T>}<Label>STROKE ORDER</Label>{paths.length ? <StrokeSequence key={character} character={character} paths={paths} />

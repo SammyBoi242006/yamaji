@@ -16,7 +16,7 @@ const reasons: Record<string, string> = {
 };
 const states = { correct: "Correct", partially_correct: "Partially correct", incorrect: "Let’s review this", uncertain: "Ungraded", skipped: "Skipped", invalid_question: "Question needs review" };
 
-export function SmartLearning({ token, levelOverride }: { token: string; levelOverride?: Level }) {
+export function SmartLearning({ token, levelOverride, complete }: { token: string; levelOverride?: Level; complete: (id: string) => void }) {
   const c = useTheme();
   const [dashboard, setDashboard] = useState<SmartDashboard>();
   const [session, setSession] = useState<SmartSession>();
@@ -74,7 +74,9 @@ export function SmartLearning({ token, levelOverride }: { token: string; levelOv
           playbackRate: action === "answer" ? playbackRate : undefined,
           override: rating && action === "answer" ? { rating, reason: "Learner recall rating" } : undefined,
         } : {};
-      setSession(await call<SmartSession>(`/sessions/${session.id}/${action}`, "POST", payload));
+      const updated = await call<SmartSession>(`/sessions/${session.id}/${action}`, "POST", payload);
+      setSession(updated);
+      if (updated.summary && updated.summary.attempted > 0) complete(updated.id);
     });
   }
   async function refresh() { setDashboard(await call<SmartDashboard>()); }

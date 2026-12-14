@@ -20,10 +20,11 @@ import { LoadingSpinner } from "./LoadingSpinner";
 import { useReducedMotion } from "./theme/useReducedMotion";
 
 export function CourseActivity({ course, target, resume, timed, learner, token, readings, speed, autoplay = false,
-  preferredInput = "native", download = true, speaking = true, done }: {
+  preferredInput = "native", download = true, speaking = true, done, recordLesson }: {
   course: string; target: string; resume?: string; timed?: boolean; learner: string; token: string;
   readings: boolean; speed: number; autoplay?: boolean; done: () => void;
   preferredInput?: KanaInputMode; download?: boolean; speaking?: boolean;
+  recordLesson: (learner: string, run: string, time: number) => void;
 }) {
   const c = useLessonColors();
   const reduced = useReducedMotion();
@@ -48,6 +49,11 @@ export function CourseActivity({ course, target, resume, timed, learner, token, 
   const drafted = typeof answer === "string" ? !!answer.trim() : answer.some(Boolean);
   const optionalSpeaking = speakingIndex === undefined ? undefined : run?.optionalPractice?.[speakingIndex];
   const pendingExit = !!run && !run.result && (queued || busy || drafted && !feedback || seconds !== undefined);
+  const completedLesson = run?.status === "complete" && run.result ? run.id : undefined;
+  const finishedAt = run?.finishedAt ? Date.parse(run.finishedAt) : undefined;
+  useEffect(() => {
+    if (completedLesson && finishedAt !== undefined) recordLesson(learner, completedLesson, finishedAt);
+  }, [completedLesson, finishedAt, learner, recordLesson]);
 
   function exit() {
     Keyboard.dismiss();

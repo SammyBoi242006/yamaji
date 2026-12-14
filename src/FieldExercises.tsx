@@ -62,7 +62,7 @@ const seasons = {
     ["星", "star"],
   ],
 };
-export function SeasonalMatch() {
+export function SeasonalMatch({ complete }: { complete: () => void }) {
   const c = useTheme();
   const [season, setSeason] = useState<keyof typeof seasons>("Spring"),
     [selected, select] = useState(""),
@@ -85,6 +85,7 @@ export function SeasonalMatch() {
     }
     if (seasons[season].some(([j, en]) => j === selected && en === word)) {
       setDone((prev) => [...prev, selected]);
+      if (done.length === 2) complete();
       select("");
       setHint("Matched.");
     } else setHint("Try another meaning.");

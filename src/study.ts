@@ -256,6 +256,7 @@ export function practiceQuestions(
   return result;
 }
 export type Session = {
+  learner?: string;
   id: string;
   time: number;
   mode: Mode | "Radicals" | "Mixed";
@@ -272,9 +273,11 @@ export const score = (s: Session) =>
   s.answers.filter(isCorrect).length;
 export const sessionTitle = (s: Session) => s.activity === "mock" ? "Mock test" : s.activity === "focus" ? "Focused practice" : s.subjects?.join(" + ") || s.mode;
 export const dateKey = (time: number) => new Date(time).toDateString();
-export function streak(history: Session[]) {
+export type StudyActivity = { time: number };
+
+export function streak(history: readonly StudyActivity[], today = new Date()) {
   const days = new Set(history.map((s) => dateKey(s.time)));
-  const d = new Date();
+  const d = new Date(today);
   let count = 0;
   if (!days.has(d.toDateString())) d.setDate(d.getDate() - 1);
   while (days.has(d.toDateString())) {
@@ -282,4 +285,79 @@ export function streak(history: Session[]) {
     d.setDate(d.getDate() - 1);
   }
   return count;
+}
+
+export function studyCalendar(history: readonly StudyActivity[], today = new Date()) {
+  const sessionsByDay = new Map<string, number>();
+  for (const session of history) {
+    const key = dateKey(session.time);
+    sessionsByDay.set(key, (sessionsByDay.get(key) ?? 0) + 1);
+  }
+
+  const yearDays = 365;
+  const date = new Date(today.getFullYear(), today.getMonth(), today.getDate() - (yearDays - 1), 12);
+  const firstWeekday = date.getDay();
+  const days = Array.from({ length: yearDays }, (_, index) => {
+    const key = date.toDateString();
+    const day = {
+      key,
+      week: Math.floor((firstWeekday + index) / 7),
+      weekday: date.getDay(),
+      monthLabel: date.getDate() === 1 ? date.toLocaleDateString("en-US", { month: "short" }) : null,
+      sessions: sessionsByDay.get(key) ?? 0,
+      isToday: index === yearDays - 1,
+    };
+    date.setDate(date.getDate() + 1);
+    return day;
+  });
+  return {
+    days,
+    weekCount: days[days.length - 1].week + 1,
+    activeDays: days.filter((day) => day.sessions > 0).length,
+    streakDays: streak(history, today),
+  };
+}
+
+export function studyWeek(history: readonly StudyActivity[], today = new Date()) {
+  const studied = new Set(history.map(({ time }) => dateKey(time)));
+  const mondayOffset = (today.getDay() + 6) % 7;
+  return Array.from({ length: 7 }, (_, index) => {
+    const date = new Date(today.getFullYear(), today.getMonth(), today.getDate() + index - mondayOffset, 12);
+    return { date, studied: index <= mondayOffset && studied.has(date.toDateString()), isToday: index === mondayOffset };
+  });
+}
+
+export function streakActivity(practice: readonly StudyActivity[], lessons: Record<string, number>, resetAt?: number) {
+  if (resetAt === undefined) return { practice, lessons };
+  return {
+    practice: practice.filter(({ time }) => time >= resetAt),
+    lessons: Object.fromEntries(Object.entries(lessons).filter(([, time]) => time >= resetAt)),
+  };
+}
+
+export function lessonStreak(practice: readonly StudyActivity[], lessons: Record<string, number>, runId: string | undefined,
+  finishedAt?: number) {
+  const finished = runId ? lessons[runId] ?? finishedAt : finishedAt;
+  if (finished === undefined || !Number.isFinite(finished)) return;
+  const date = new Date(finished);
+  const previousLessons = Object.entries(lessons).filter(([id, time]) =>
+    time < finished || time === finished && (!runId || id !== runId));
+  const previousPractice = practice.filter(({ time }) => time <= finished);
+  const before = [...previousPractice, ...previousLessons.map(([, time]) => ({ time }))];
+  const throughLesson = [...before, { time: finished }];
+  const isPractice = (id: string) => /^(smart|pairs|reviews|card):/.test(id);
+  const practiceCount = previousLessons.filter(([id]) => isPractice(id)).length + Number(!!runId && isPractice(runId));
+  return {
+    days: streak(throughLesson, date),
+    day: date.toDateString(),
+    advanced: !before.some(({ time }) => dateKey(time) === date.toDateString()),
+    week: studyWeek(throughLesson, date),
+    activeDays: new Set(throughLesson.map(({ time }) => dateKey(time))).size,
+    lessons: previousLessons.length + Number(!!runId) - practiceCount,
+    practice: previousPractice.length + Number(!runId) + practiceCount,
+  };
+}
+
+export function nextStreakCelebration(result: ReturnType<typeof lessonStreak>, celebratedDay?: string, today = new Date()) {
+  return result?.advanced && result.day === today.toDateString() && celebratedDay !== result.day ? result.day : undefined;
 }

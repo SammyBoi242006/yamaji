@@ -16,18 +16,20 @@ import { levels, motifs, subjects, type Level, type Subject } from "./study";
 import { between, Button, Label, Link, Panel, row, T, Tap, useTheme } from "./ui";
 
 export const libraryLight = {
+  library: true,
   bg: "#F3F2FB", surface: "#FDFCFF", rail: "#E9E7F6", ink: "#25223B", muted: "#5F5A73",
   line: "#CECADE", accent: "#58428C", wash: "#E5DFF8", green: "#443773",
   button: "#51407F", onButton: "#FAF7FF",
 };
 export const libraryDark = {
+  library: true,
   bg: "#161522", surface: "#272538", rail: "#201E30", ink: "#F6F3FF", muted: "#C6BFD6",
   line: "#514B68", accent: "#D0BAFF", wash: "#3E3459", green: "#483B71",
   button: "#D0BAFF", onButton: "#271B42",
 };
 
-const levelColors = { N5: "#B8DECD", N4: "#B8D3FA", N3: "#F2D896", N2: "#EDB8C2", N1: "#CDBCF2" };
-const levelNames = ["Foundations", "Elementary", "Intermediate", "Upper intermediate", "Advanced"];
+export const levelColors = { N5: "#B8DECD", N4: "#B8D3FA", N3: "#F2D896", N2: "#EDB8C2", N1: "#CDBCF2" };
+export const levelNames = ["Foundations", "Elementary", "Intermediate", "Upper intermediate", "Advanced"];
 
 function LevelBadge({ level }: { level: Level }) {
   return <View style={{ backgroundColor: levelColors[level], alignSelf: "flex-start", paddingHorizontal: 8, paddingVertical: 4, borderRadius: 7 }}>
@@ -168,7 +170,7 @@ function useExtras(item: LibraryItem) {
     error: result.error && !result.data && !result.isFetching ? "Related content could not be loaded." : undefined, retry: result.refetch };
 }
 
-function CardContent({ item, readings, speed, learned, toggle, word }: { item: LibraryItem; readings: boolean; speed: number; learned: string[]; toggle: (id: string) => void; word: (item: LibraryItem) => void }) {
+function CardContent({ item, readings, speed, learned, toggle, word, adaptive }: { item: LibraryItem; readings: boolean; speed: number; learned: string[]; toggle: (id: string) => void; word: (item: LibraryItem) => void; adaptive?: boolean }) {
   const c = useTheme();
   const extras = useExtras(item);
   const example = extras.example || item.example;
@@ -183,11 +185,12 @@ function CardContent({ item, readings, speed, learned, toggle, word }: { item: L
       </> : <View style={{ gap: 10, paddingVertical: 18, alignItems: "center", backgroundColor: c.rail, borderRadius: 12 }}>
         <T display size={item.term.length > 5 ? 30 : 54}>{item.term}</T>
       </View>}
-      {!pattern && (item.subject !== "Kanji" || item.linkedKanji) && <T size={20}>{item.meaning}</T>}
+      {!pattern && <T size={20}>{item.meaning}</T>}
       {readings && (item.on || item.kun ? <View style={{ gap: 6 }}>{!!item.kun && <T>Kun’yomi   {item.kun}</T>}{!!item.on && <T>On’yomi   {item.on}</T>}</View> : !!item.reading && <T color={c.muted}>{item.reading}</T>)}
       {!!item.strokes && <T size={13} color={c.muted}>{item.strokes} strokes</T>}
       {item.linkedKanji ? <T>{item.linkedKanji.length ? "Found in " + item.linkedKanji.join("、") : "No linked kanji yet."}</T> : <AudioButton text={item.subject === "Vocabulary" ? item.reading || item.term : pattern?.forms[0] ?? item.term} speed={speed} />}
-      <Button title={learned.includes(item.id) ? "Mark as learning" : "Mark as learned"} onPress={() => toggle(item.id)} />
+      {adaptive ? <T size={13} color={c.muted}>Complete lessons and spaced reviews to master this kanji.</T>
+        : <Button title={learned.includes(item.id) ? "Mark as learning" : "Mark as learned"} onPress={() => toggle(item.id)} />}
     </Panel>
     {pattern && !!item.formation && <Panel><Label>Formation</Label><T size={18}>{item.formation}</T>{!!item.notes && <T color={c.muted}>{item.notes}</T>}</Panel>}
     {item.subject === "Kanji" && !item.linkedKanji && <StrokeDiagram key={item.term} character={item.term} />}
@@ -203,14 +206,14 @@ export function LibraryDeck({ deck, ...props }: { deck: Deck; readings: boolean;
   const c = useTheme();
   const insets = useSafeAreaInsets();
   const [index,setIndex] = useState(deck.offset + deck.initial);
-  const offset = deck.kind === "Grammar" ? 0 : Math.floor(index / pageSize) * pageSize;
+  const offset = deck.items.length === deck.total ? 0 : Math.floor(index / pageSize) * pageSize;
   const page = useQuery({ ...collectionPage(deck, offset, deck.query), enabled: offset !== deck.offset });
   const items = offset === deck.offset ? deck.items : page.data?.items;
   const item = items?.[index - offset];
   const [selected, word] = useState<LibraryItem | null>(null);
   return <View style={{ gap: 12 }}>
     <View style={between}><Tap disabled={index === 0} onPress={() => setIndex(index - 1)} style={{ paddingVertical: 12 }}><T color={c.accent}>← Previous</T></Tap><T size={13}>{index + 1} of {deck.total.toLocaleString()}</T><Tap disabled={index + 1 >= deck.total} onPress={() => setIndex(index + 1)} style={{ paddingVertical: 12 }}><T color={c.accent}>Next →</T></Tap></View>
-    {item ? <CardContent key={item.id} item={item} {...props} word={word} /> : <Loading error={page.isFetching ? undefined : page.error?.message} retry={() => { void page.refetch(); }} />}
+    {item ? <CardContent key={item.id} item={item} {...props} adaptive={deck.kind === "Kanji" && deck.scope !== "All"} word={word} /> : <Loading error={page.isFetching ? undefined : page.error?.message} retry={() => { void page.refetch(); }} />}
     {selected && <Modal transparent animationType="slide" onRequestClose={() => word(null)}><View style={{ flex: 1, justifyContent: "flex-end", backgroundColor: "rgba(0,0,0,0.48)", paddingTop: insets.top + 24 }}>
       <Pressable accessibilityLabel="Dismiss word" onPress={() => word(null)} style={{ position: "absolute", inset: 0 }} />
       <ScrollView style={{ flexGrow: 0, backgroundColor: c.bg, borderTopLeftRadius: 20, borderTopRightRadius: 20 }} contentContainerStyle={{ gap: 12, padding: 18, paddingBottom: insets.bottom + 20 }}><View style={between}><T display size={24}>Vocabulary</T><Link title="Close" onPress={() => word(null)} /></View><CardContent item={selected} {...props} word={word} /></ScrollView>

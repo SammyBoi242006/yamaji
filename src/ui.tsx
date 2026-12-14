@@ -35,7 +35,7 @@ export const dark = {
   button: "#263E30",
   onButton: "#FFF9E9",
 };
-export const Theme = createContext(light);
+export const Theme = createContext<typeof light & { library?: boolean }>(light);
 export const useTheme = () => useContext(Theme);
 export function T({
   children,

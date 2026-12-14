@@ -82,7 +82,8 @@ async function progress(db: SupabaseClient, learner: string, course: Course): Pr
 
 function card(run: Run, title: string, state: Partial<CourseRun> = {}): CourseRun {
   return { id: run.id, title, target: run.target, kind: run.kind, version: run.version, block: run.block_index, blockCount: run.block_count,
-    status: run.finished_at ? "complete" : "active", completed: 0, budget: 0, expiresAt: run.expires_at ?? undefined, result: run.result ?? undefined, ...state };
+    status: run.finished_at ? "complete" : "active", completed: 0, budget: 0, expiresAt: run.expires_at ?? undefined,
+    finishedAt: run.finished_at ?? undefined, result: run.result ?? undefined, ...state };
 }
 
 async function runView(db: SupabaseClient, learner: string, run: Run, advance = false, expected?: string): Promise<CourseRun> {

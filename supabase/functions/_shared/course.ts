@@ -51,6 +51,7 @@ export type CourseRun = {
   id: string; target: string; title: string; version: number; block: number; blockCount: number;
   status: "active" | "complete"; kind: "lesson" | "checkpoint" | "challenge" | "final";
   expiresAt?: string;
+  finishedAt?: string;
   preview?: boolean;
   earlyAccess?: boolean;
   plan?: { pace: LearnPace; minutes: number };

@@ -32,6 +32,11 @@ import {
 } from "./src/ui";
 import { KanjiReel, SeasonalMatch } from "./src/FieldExercises";
 import { Home } from "./src/Home";
+import { KanaLibrary } from "./src/KanaLibrary";
+import { KanjiLevel } from "./src/KanjiLevel";
+import { DailyCelebration } from "./src/StudyStreakCard";
+import { status as characterStatus, type Script } from "./src/kana";
+import { KanjiPreview } from "./src/KanjiPractice";
 import { CourseActivity } from "./src/Learn";
 import { LearnJourneyScreen } from "./src/journey/LearnJourneyScreen";
 import { SmartLearning } from "./src/SmartLearning";
@@ -40,6 +45,7 @@ import { weakItems } from "./src/learningProgress";
 import { mockQuestionCount, mockSubjects, type LearningRequest } from "./supabase/functions/_shared/learning";
 import { Collection, Library, LibraryDeck, libraryDark, libraryLight } from "./src/Library";
 import type { Deck, Shelf } from "./src/libraryData";
+import type { StudyEntry } from "./src/kanjiLearning";
 import {
   EntryDetail,
   Practice,
@@ -53,6 +59,7 @@ import {
   Settings,
   Statistics,
   useJournal,
+  learnerActivity,
 } from "./src/Journal";
 import { Entry, Level, PracticeSkill, PracticeSubject, Session, Subject, streak } from "./src/study";
 import * as Linking from "expo-linking";
@@ -68,6 +75,7 @@ const tabs = ["Home", "Learn", "Library", "Practice", "Stats", "Settings"] as co
 const learnEnabled = process.env.EXPO_PUBLIC_LEARN_ENABLED !== "false";
 type Tab = (typeof tabs)[number];
 type Page =
+  | { name: Script }
   | { name: Tab | "Profile" | "Achievements" | "Reel" | "Seasonal" | "Queue" | "Focus" | "Mock" }
   | { name: "Smart"; levelOverride?: Level }
   | { name: "Card"; entry: Entry }
@@ -92,6 +100,8 @@ const icons = [
   Settings2,
 ];
 const titles = {
+  Hiragana: "Hiragana",
+  Katakana: "Katakana",
   Reel: "Kanji slideshow",
   Seasonal: "Seasonal pairs",
   Home: "Study room",
@@ -116,6 +126,8 @@ const titles = {
   Review: "Session review",
 };
 const jp = {
+  Hiragana: "ひらがな",
+  Katakana: "カタカナ",
   Reel: "漢字",
   Seasonal: "四季",
   Home: "学習室",
@@ -156,10 +168,21 @@ const queryClient = new QueryClient({
     queries: { staleTime: 30 * 60_000, gcTime: 60 * 60_000, retry: 1, refetchOnWindowFocus: false },
   },
 });
+const streakTestReset = __DEV__ ? process.env.EXPO_PUBLIC_STREAK_TEST_RESET : undefined;
+const [streakResetEmail, streakResetRequest] = streakTestReset?.split("|") ?? [];
+
 function Workspace({ fontsPending }: { fontsPending: boolean }) {
   const store = useJournal(),
-    { data } = store;
+    { data, ready, resetStreak } = store;
   const [session, setSession] = useState<AuthSession | null>(null);
+  const learner = session?.user.id;
+  const email = session?.user.email;
+  const streakProgress = data.streakProgress[learner ?? ""];
+  const activity = learnerActivity(data, learner ?? "");
+  const celebration = learner && <DailyCelebration key={learner} learner={learner}
+    pending={streakProgress?.pending} mark={store.markStreakCelebrated} />;
+  const studyHistory = [...activity.practice, ...Object.values(activity.lessons).map(time => ({ time }))];
+  const streakDays = streak(studyHistory);
   const [authReady, setAuthReady] = useState(false);
   const [profile, setProfile] = useState<OnboardingProfile | null>(null);
   const [loadedUser, setLoadedUser] = useState<string | null>(null);
@@ -171,6 +194,7 @@ function Workspace({ fontsPending }: { fontsPending: boolean }) {
   const system = useColorScheme();
   const isDark = data.theme === "Dark" || (data.theme === "System" && system === "dark");
   const [stack, setStack] = useState<Route[]>([{ name: "Home" }]);
+  const [preview, previewKanji] = useState<StudyEntry>();
   const [quizExit, setQuizExit] = useState<{ leave: () => void } | null>(null);
   const quizScroll = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const page = stack[stack.length - 1];
@@ -227,6 +251,11 @@ function Workspace({ fontsPending }: { fontsPending: boolean }) {
   useEffect(() => {
     if (profile?.target_level) store.patch({ level: profile.target_level });
   }, [profile?.target_level]);
+  useEffect(() => {
+    if (ready && learner && streakResetRequest && email?.toLowerCase() === streakResetEmail?.toLowerCase()) {
+      resetStreak(learner, streakResetRequest);
+    }
+  }, [ready, learner, email, resetStreak]);
   function navigate(leave: () => void) {
     if (page.name !== "Quiz") {
       leave();
@@ -264,13 +293,15 @@ function Workspace({ fontsPending }: { fontsPending: boolean }) {
       case "Reel":
         return <KanjiReel />;
       case "Seasonal":
-        return <SeasonalMatch />;
+        return <SeasonalMatch complete={() => store.recordLesson(learner!, "pairs:" + Date.now(), Date.now())} />;
       case "Home":
         return (
           <Home
+            kana={name => push({ name })}
             radicals={() => setStack([{ name: "Library" }, { name: "Collection", shelf: { kind: "Radicals", scope: "All" } }])}
             learned={data.learned}
             level={data.level}
+            history={studyHistory}
             study={() => push({ name: "Smart" })}
             entry={(entry) => push({ name: "Card", entry })}
             library={(subject, filter) => setStack(filter ? [
@@ -278,6 +309,12 @@ function Workspace({ fontsPending }: { fontsPending: boolean }) {
             ] : [{ name: "Library", subject }])}
           />
         );
+      case "Hiragana":
+      case "Katakana": {
+        const key = learner + ":" + r.name;
+        return <KanaLibrary key={key} script={r.name} speed={data.speed} progress={data.kana[key]}
+          celebration={celebration} save={progress => store.saveKana(learner!, key, progress)} />;
+      }
       case "Library":
         return (
           <Library
@@ -287,16 +324,26 @@ function Workspace({ fontsPending }: { fontsPending: boolean }) {
         );
       case "Learn":
         return <LearnJourneyScreen level={data.level} token={session?.access_token ?? ""} learner={session?.user.id ?? ""}
-          streak={streak(data.history)} brand={brand(true)} profile={profileButton} visible={page.name === "Learn"}
+          streak={streakDays} brand={brand(true)} profile={profileButton} visible={page.name === "Learn"}
           open={(course, target, resume, timed) => push({ name: "CourseRun", course, target, resume, timed })} review={levelOverride => push({ name: "Smart", levelOverride })} />;
       case "CourseRun":
         return <CourseActivity course={r.course} target={r.target} resume={r.resume} timed={r.timed} token={session?.access_token ?? ""} learner={session?.user.id ?? ""}
           readings={data.readings} speed={data.speed} autoplay={data.courseAutoplay} preferredInput={data.courseKana}
-          download={data.courseAudioDownloads} speaking={data.courseSpeaking} done={back} />;
-      case "Collection":
-        return <Collection {...r.shelf} back={back} learned={data.learned} open={deck => push({ name: "Deck", deck })} />;
+          download={data.courseAudioDownloads} speaking={data.courseSpeaking} done={back}
+          recordLesson={store.recordLesson} />;
+      case "Collection": {
+        const level = r.shelf.kind === "Radicals" ? "Radicals" : r.shelf.kind === "Kanji" ? r.shelf.scope : "All";
+        if (level !== "All") {
+          const key = learner + (level === "Radicals" ? ":Radicals" : ":Kanji:" + level);
+          return <KanjiLevel key={key} level={level} back={back} open={previewKanji}
+            speed={data.speed} progress={data.kana[key]} celebration={page === r && celebration}
+            save={progress => store.saveKana(learner!, key, progress)} />;
+        }
+        return <Collection {...r.shelf} back={back} learned={data.learned} open={deck =>
+          deck.kind === "Kanji" ? previewKanji(deck.items[deck.initial]) : push({ name: "Deck", deck })} />;
+      }
       case "Deck":
-        return <LibraryDeck deck={r.deck} learned={data.learned} toggle={store.toggle} speed={data.speed} readings={data.readings} />;
+        return <LibraryDeck deck={r.deck} learned={data.learned} toggle={id => store.toggle(id, learner!)} speed={data.speed} readings={data.readings} />;
       case "Practice":
         return <View style={{ gap: 16 }}>
           <Button title="Smart Learning" onPress={() => push({ name: "Smart" })} />
@@ -305,14 +352,15 @@ function Workspace({ fontsPending }: { fontsPending: boolean }) {
               focus={() => push({ name: "Focus" })} mock={() => push({ name: "Mock" })} />} />
         </View>;
       case "Smart":
-        return <SmartLearning token={session?.access_token ?? ""} levelOverride={r.levelOverride} />;
+        return <SmartLearning token={session?.access_token ?? ""} levelOverride={r.levelOverride}
+          complete={id => store.recordLesson(learner!, "smart:" + id, Date.now())} />;
       case "Reading":
         return <AssessmentSetup kind="reading" level={data.level} start={level =>
           openQuiz({ mode: "practice", subjects: ["Reading"], levels: [level], count: 4 })} />;
       case "Listening":
         return <PracticeSkillScreen skill={r.name} />;
       case "Queue":
-        return <StudyQueue cards={data.reviewCards} rate={store.rateReview} />;
+        return <StudyQueue cards={data.reviewCards} rate={(id, rating) => store.rateReview(id, rating, learner!)} />;
       case "Focus": {
         const items = weakItems(data.history).slice(0, 10);
         return <FocusSetup items={items} start={() => openQuiz({
@@ -339,7 +387,7 @@ function Workspace({ fontsPending }: { fontsPending: boolean }) {
             stay={() => setQuizExit(null)}
             next={() => quizScroll.current?.scrollTo({ y: 0, animated: false })}
             complete={(session) => {
-              store.finish(session);
+              store.finish(session, learner!);
               setQuizExit(null);
               setStack((v) => [...v.slice(0, -1), { name: "Review", session }]);
             }}
@@ -362,7 +410,7 @@ function Workspace({ fontsPending }: { fontsPending: boolean }) {
             entry={r.entry}
             learned={data.learned.includes(r.entry.id)}
             readings={data.readings}
-            toggle={() => store.toggle(r.entry.id)}
+            toggle={() => store.toggle(r.entry.id, learner!)}
           />
         );
       case "Stats":
@@ -377,6 +425,7 @@ function Workspace({ fontsPending }: { fontsPending: boolean }) {
           <Profile
             name={profile?.display_name || ""}
             data={data}
+            streakDays={streakDays}
             achievements={() => push({ name: "Achievements" })}
             settings={() => go({ name: "Settings" })}
           />
@@ -580,7 +629,7 @@ function Workspace({ fontsPending }: { fontsPending: boolean }) {
                     {r.name === "Deck" ? r.deck.kind === "Grammar" ? "Grammar lesson" : r.deck.kind + " cards" : titles[r.name]}
                   </T>
                 </View>
-                {r.name !== "Deck" && r.name !== "Library" && <View style={row}>
+                {r.name !== "Home" && r.name !== "Deck" && r.name !== "Library" && <View style={row}>
                   <View
                     style={{
                       ...row,
@@ -594,7 +643,7 @@ function Workspace({ fontsPending }: { fontsPending: boolean }) {
                   >
                     <Flame size={15} color={c.accent} />
                     <T size={12} bold>
-                      {streak(data.history)} day streak
+                      {streakDays} day streak
                     </T>
                   </View>
                 </View>}
@@ -616,6 +665,11 @@ function Workspace({ fontsPending }: { fontsPending: boolean }) {
         >
           {nav()}
         </View>}
+        {preview && page.name === "Collection" &&
+          <KanjiPreview entry={preview} speed={data.speed} close={() => previewKanji(undefined)}
+            state={characterStatus(data.kana[learner + (preview.level ? ":Kanji:" + preview.level : ":Radicals")]?.cards[preview.term], Date.now())} />}
+        {page.name !== "Hiragana" && page.name !== "Katakana" &&
+          !(page.name === "Collection" && (page.shelf.kind === "Radicals" || (page.shelf.kind === "Kanji" && page.shelf.scope !== "All"))) && celebration}
       </SafeAreaView>
     </Theme.Provider>
   );

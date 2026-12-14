@@ -51,6 +51,10 @@ export function useCourseRun({ course, target, resume, timed, learner, token, pr
 
   function remember(value: CourseRun, persist = true) {
     const previous = currentRun.current;
+    if (value.status === "complete" && !value.finishedAt && previous?.id === value.id) {
+      const finishedAt = previous.finishedAt ?? (previous.status === "active" ? new Date().toISOString() : undefined);
+      if (finishedAt) value = { ...value, finishedAt };
+    }
     currentRun.current = value;
     if (previous?.id !== value.id || previous?.activity?.id !== value.activity?.id) {
       edit.current++;

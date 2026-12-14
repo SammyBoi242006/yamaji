@@ -11,6 +11,7 @@ export const jakartaFonts = {
 };
 
 export const TypographyReady = createContext(false);
+export const RegularText = createContext(false);
 
 function fontStyle(style: StyleProp<TextStyle>): TextStyle {
   const weight = StyleSheet.flatten(style)?.fontWeight;
@@ -22,6 +23,7 @@ function fontStyle(style: StyleProp<TextStyle>): TextStyle {
 
 export function Text({ style, ...props }: React.ComponentPropsWithRef<typeof NativeText>) {
   const ready = useContext(TypographyReady);
+  if (useContext(RegularText)) return <NativeText {...props} style={[style, { fontWeight: "normal" }, ready && fontStyle(undefined)]} />;
   return <NativeText {...props} style={ready ? [style, fontStyle(style)] : style} />;
 }
 

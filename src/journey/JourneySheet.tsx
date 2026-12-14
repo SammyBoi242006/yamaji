@@ -22,7 +22,7 @@ export function JourneySheet({ title, eyebrow, close, reducedMotion, children }:
   const insets = useSafeAreaInsets();
   const c = useJourneyColors();
   return <Modal transparent animationType={reducedMotion ? "none" : "slide"} onRequestClose={close}>
-    <View style={{ flex: 1, justifyContent: "flex-end", alignItems: "center", backgroundColor: "rgba(12,20,15,0.65)", paddingTop: insets.top + 24 }}>
+    <View style={{ flex: 1, justifyContent: "flex-end", alignItems: "center", backgroundColor: c.library ? "rgba(22,21,34,0.65)" : "rgba(12,20,15,0.65)", paddingTop: insets.top + 24 }}>
       <Pressable accessibilityRole="button" accessibilityLabel="Dismiss sheet" onPress={close} style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }} />
       <View accessibilityViewIsModal onAccessibilityEscape={close}
         style={{ width: "100%", maxWidth: 620, maxHeight: "94%", flexShrink: 1, paddingBottom: insets.bottom,

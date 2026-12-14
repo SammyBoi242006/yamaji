@@ -1,12 +1,16 @@
 import React from "react";
 import { Image, View, StyleSheet } from "react-native";
 import ArrowUpRight from "lucide-react-native/icons/arrow-up-right";
+import Heart from "lucide-react-native/icons/heart";
 import Layers from "lucide-react-native/icons/layers";
 import LibraryBig from "lucide-react-native/icons/library-big";
 import NotebookPen from "lucide-react-native/icons/notebook-pen";
+import PencilLine from "lucide-react-native/icons/pencil-line";
 import Puzzle from "lucide-react-native/icons/puzzle";
+import Type from "lucide-react-native/icons/type";
 import ChevronRight from "lucide-react-native/icons/chevron-right";
 import Svg, { Circle, Path } from "react-native-svg";
+import { StudyStreakCard } from "./StudyStreakCard";
 import {
   Button,
   Label,
@@ -25,6 +29,7 @@ import {
   subjects,
   descriptions,
   Level,
+  StudyActivity,
   Subject,
   Entry,
 } from "./study";
@@ -34,33 +39,31 @@ const tones = [
   ["#DFE3EB", "#465670", "#BDC4D3"],
   ["#E7E0EE", "#59436C", "#CDBFDC"],
 ];
+const kanaTiles = {
+  Hiragana: { motif: "あ", tone: ["#F0E2C8", "#694D2E", "#DAC399"], Icon: PencilLine },
+  Katakana: { motif: "ア", tone: ["#D8E7E3", "#315C56", "#AAC9C1"], Icon: Type },
+};
+
 function SubjectTile({
   subject,
   onPress,
 }: {
-  subject: Subject | "Radicals";
-  onPress: () => void;
+  subject: Subject | "Radicals" | keyof typeof kanaTiles;
+  onPress?: () => void;
 }) {
-  const radical = subject === "Radicals";
-  const index = radical ? subjects.length : subjects.indexOf(subject),
-    [bg, ink, dec] = tones[index],
-    Icon = [Layers, LibraryBig, NotebookPen, Puzzle][index];
-  return (
-    <Tap
-      onPress={onPress}
-      style={{
-        backgroundColor: bg,
-        borderRadius: 13,
-        padding: 18,
-        overflow: "hidden",
-        flexGrow: 1,
-        flexBasis: 0,
-        minHeight: 154,
-        justifyContent: "space-between",
-      }}
-    >
+  const kana = subject === "Hiragana" || subject === "Katakana";
+  const index = kana || subject === "Radicals" ? subjects.length : subjects.indexOf(subject);
+  const [bg, ink, dec] = kana ? kanaTiles[subject].tone : tones[index];
+  const Icon = kana ? kanaTiles[subject].Icon : [Layers, LibraryBig, NotebookPen, Puzzle][index];
+  const motif = kana ? kanaTiles[subject].motif : subject === "Radicals" ? "部" : motifs[subject];
+  const description = kana ? undefined : subject === "Radicals" ? "Kanji building blocks" : descriptions[subject];
+  const style = [styles.subjectTile, { backgroundColor: bg, padding: kana ? 14 : 18 }];
+  const content = (
+    <>
       <View
         pointerEvents="none"
+        importantForAccessibility="no-hide-descendants"
+        accessibilityElementsHidden
         style={{
           position: "absolute",
           right: 0,
@@ -79,24 +82,30 @@ function SubjectTile({
           />
         </Svg>
         <T display size={72} color={dec}>
-          {radical ? "部" : motifs[subject]}
+          {motif}
         </T>
       </View>
       <Icon color={ink} size={22} />
       <View style={{ gap: 4 }}>
-        <T display size={26} color={ink}>
+        <T display size={kana ? 22 : 26} color={ink}>
           {subject}
         </T>
-        <View style={between}>
+        {description && <View style={between}>
           <T size={12} color={ink}>
-            {radical ? "Kanji building blocks" : descriptions[subject]}
+            {description}
           </T>
-          <ArrowUpRight size={15} color={ink} />
-        </View>
+          {onPress && <ArrowUpRight size={15} color={ink} />}
+        </View>}
       </View>
-    </Tap>
+    </>
   );
+  return onPress ? <Tap onPress={onPress} style={style}>{content}</Tap> : <View style={style}>{content}</View>;
 }
+
+const styles = StyleSheet.create({
+  subjectTile: { borderRadius: 13, overflow: "hidden", flexGrow: 1, flexBasis: 0, minHeight: 154, justifyContent: "space-between" },
+  kanaRow: { flexDirection: "row", gap: 12 },
+});
 function LevelTrail({
   level,
   learned,
@@ -223,10 +232,27 @@ function LevelTrail({
   );
 }
 
+function HomeFooter() {
+  return (
+    <View style={{ backgroundColor: "#15372C", borderRadius: 18, overflow: "hidden" }}>
+      <Image accessible={false} pointerEvents="none" source={require("../assets/yamaji-dusk.png")}
+        style={{ position: "absolute", bottom: 0, width: "100%", aspectRatio: 2 }} />
+      <View style={{ paddingTop: 22, paddingHorizontal: 18, alignItems: "center", gap: 6 }}>
+        <Heart accessible={false} size={22} color="#F4AD80" fill="#F4AD80" />
+        <T display size={24} color="#FFF6E2" style={{ textAlign: "center" }}>Support Yamaji</T>
+        <T size={14} color="#E0E8DA" style={{ textAlign: "center" }}>Donations coming soon</T>
+      </View>
+      <View pointerEvents="none" style={{ width: "100%", aspectRatio: 3 }} />
+    </View>
+  );
+}
+
 type Props = {
   learned: string[];
   level: Level;
+  history: readonly StudyActivity[];
   study: () => void;
+  kana: (script: keyof typeof kanaTiles) => void;
   library: (s?: Subject, level?: Level) => void;
   entry: (e: Entry) => void;
   radicals: () => void;
@@ -234,12 +260,13 @@ type Props = {
 export function Home({
   level,
   learned,
+  history,
   study,
+  kana,
   library,
   entry,
   radicals,
 }: Props) {
-  const c = useTheme();
   const kanji = entries.filter((e) => e.subject === "Kanji");
   const today = new Date();
   const daily =
@@ -293,6 +320,7 @@ export function Home({
           </View>
           <ChevronRight size={19} color="#C0CBB5" />
         </Tap>
+        <StudyStreakCard history={history} />
         <View
           style={{
             minHeight: 285,
@@ -340,23 +368,17 @@ export function Home({
           <Link title="Browse all" onPress={() => library()} />
         </View>
         <View style={{ gap: 12 }}>
+          <View style={styles.kanaRow}>
+            <SubjectTile subject="Hiragana" onPress={() => kana("Hiragana")} />
+            <SubjectTile subject="Katakana" onPress={() => kana("Katakana")} />
+          </View>
           {subjects.map((s) => (
             <SubjectTile key={s} subject={s} onPress={() => library(s)} />
           ))}
           <SubjectTile subject="Radicals" onPress={radicals} />
         </View>
       </View>
-      <View style={{ borderTopWidth: 1, borderColor: c.line, paddingTop: 10, paddingBottom: 4 }}>
-        <View style={{ alignSelf: "flex-start", alignItems: "center" }}>
-          <Image
-            accessibilityLabel="Yamaji logo"
-            source={require("../assets/android-icon-monochrome.png")}
-            style={{ width: 68, height: 54, tintColor: c.ink }}
-            resizeMode="contain"
-          />
-          <T size={13} color={c.muted} style={{ textDecorationLine: "underline" }}>Support us</T>
-        </View>
-      </View>
+      <HomeFooter />
     </View>
   );
 }

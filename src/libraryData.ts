@@ -5,7 +5,7 @@ import type { Entry, Level, PracticeSubject } from "./study";
 
 export type LibrarySubject = PracticeSubject;
 export type Scope = Level | "All";
-export type LibraryItem = Entry & { on?: string; kun?: string; strokes?: number; linkedKanji?: string[]; tags?: string[]; formation?: string; notes?: string };
+export type LibraryItem = Entry & { on?: string; kun?: string; strokes?: number; frequency?: number; linkedKanji?: string[]; tags?: string[]; formation?: string; notes?: string };
 export type Shelf = { kind: LibrarySubject; scope: Scope };
 export type Deck = Shelf & { items: LibraryItem[]; initial: number; offset: number; total: number; query: string };
 export const pageSize = 48;
@@ -37,7 +37,7 @@ export function formatKanjiReadings(readings: KanjiReading[]) {
     return values.length ? [label + "  " + values.join("、")] : [];
   }).join("\n");
 }
-type Character = { character: string; level: Level; strokes: number; meanings: Word["meanings"]; readings: { reading: string; reading_type: string; position: number }[] };
+type Character = { character: string; level: Level; strokes: number; frequency_rank?: number; meanings: Word["meanings"]; readings: { reading: string; reading_type: string; position: number }[] };
 type Pattern = { id: string; pattern: string; level: Level; meaning: string; romaji: string; tags?: string[]; formation?: string; notes?: string; sentences?: { sentence?: { japanese: string; english: string } }[] };
 type Radical = { character: string; radical_number: number; kanji?: { kanji?: { character: string; level: Level } }[] };
 type Page = { data: (Word | Character | Pattern | Radical)[]; pagination: { total: number; hasMore: boolean } };
@@ -54,7 +54,7 @@ function entry(record: Page["data"][number]): LibraryItem {
   if ("readings" in record) {
     const readings = [...record.readings].sort((a,b) => a.position - b.position);
     const ofType = (type: string) => readings.filter(r => r.reading_type === type).map(r => r.reading).join("、");
-    return { id: "kanji:" + record.character, term: record.character, subject: "Kanji", level: record.level, strokes: record.strokes, meaning: meaning(record.meanings), on: ofType("on"), kun: ofType("kun"), reading: readings.filter(r => r.reading_type === "on" || r.reading_type === "kun").map(r => r.reading).join("、"), example: "", translation: "" };
+    return { id: "kanji:" + record.character, term: record.character, subject: "Kanji", level: record.level, strokes: record.strokes, frequency: record.frequency_rank, meaning: meaning(record.meanings), on: ofType("on"), kun: ofType("kun"), reading: readings.filter(r => r.reading_type === "on" || r.reading_type === "kun").map(r => r.reading).join("、"), example: "", translation: "" };
   }
   return { id: "radical:" + record.character, term: record.character, subject: "Kanji", level: record.kanji?.[0]?.kanji?.level || "N5", meaning: record.radical_number ? "Radical " + record.radical_number : "Radical", linkedKanji: record.kanji?.flatMap(link => link.kanji ? [link.kanji.character] : []) || [], reading: "", example: "", translation: "" };
 }
@@ -86,6 +86,25 @@ export function levelCounts() {
     queryFn: async ({ signal }) => {
       const result = await apiRequest<{ data: LevelCount[] }>("/library/counts", undefined, { signal });
       return result.data;
+    },
+  });
+}
+
+export function kanjiIndex(scope: Level) {
+  return queryOptions({
+    queryKey: ["library", "kanji-index", scope],
+    queryFn: async ({ signal }) => {
+      const shelf = { kind: "Kanji", scope } as const;
+      const { items, total } = await libraryPage(shelf, signal, 0, "", 100);
+      for (let offset = 100; offset < total; offset += 400) {
+        const requests = [];
+        for (let start = offset; start < Math.min(total, offset + 400); start += 100) {
+          requests.push(libraryPage(shelf, signal, start, "", 100));
+        }
+        for (const page of await Promise.all(requests)) items.push(...page.items);
+      }
+      if (!items.length || new Set(items.map(item => item.term)).size !== total) throw new Error("Could not load the full kanji level.");
+      return items.sort((a, b) => (a.frequency ?? Infinity) - (b.frequency ?? Infinity) || (a.strokes ?? 0) - (b.strokes ?? 0));
     },
   });
 }
