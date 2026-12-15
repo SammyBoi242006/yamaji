@@ -1,6 +1,6 @@
 import React from "react";
 import {
-  KeyboardAvoidingView, Platform,
+  Keyboard, KeyboardAvoidingView, Platform, TextInput, type ScrollViewProps,
   ScrollView, StyleSheet, View,
 } from "react-native";
 import { StudyBackdrop } from "../theme/StudyBackdrop";
@@ -43,21 +43,34 @@ export function AuthWordmark() {
   );
 }
 
+export function AuthScrollView(props: ScrollViewProps) {
+  const scroll = React.useRef<React.ComponentRef<typeof ScrollView>>(null);
+  React.useEffect(() => {
+    const subscription = Keyboard.addListener("keyboardDidShow", () => {
+      requestAnimationFrame(() => {
+        const field = TextInput.State.currentlyFocusedInput();
+        if (field) scroll.current?.scrollResponderScrollNativeHandleToKeyboard(field, 20, true);
+      });
+    });
+    return () => subscription.remove();
+  }, []);
+
+  return (
+    <KeyboardAvoidingView style={styles.fill} behavior={Platform.OS === "ios" ? "padding" : "height"}>
+      <ScrollView ref={scroll} keyboardShouldPersistTaps="handled" {...props} />
+    </KeyboardAvoidingView>
+  );
+}
+
 export function AuthLayout({ children }: { children: React.ReactNode }) {
   return (
     <View style={styles.background}>
       <StatusBar style="dark" />
       <StudyBackdrop />
       <SafeAreaView style={styles.fill}>
-        <KeyboardAvoidingView style={styles.fill} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-          <ScrollView
-            keyboardShouldPersistTaps="handled"
-            keyboardDismissMode="on-drag"
-            contentContainerStyle={styles.scroll}
-          >
-            <View style={styles.column}>{children}</View>
-          </ScrollView>
-        </KeyboardAvoidingView>
+        <AuthScrollView keyboardDismissMode="on-drag" contentContainerStyle={styles.scroll}>
+          <View style={styles.column}>{children}</View>
+        </AuthScrollView>
       </SafeAreaView>
     </View>
   );

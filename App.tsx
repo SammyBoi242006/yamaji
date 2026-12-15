@@ -65,6 +65,7 @@ import * as Linking from "expo-linking";
 import { SignedOutScreen } from "./src/auth/SignedOutScreen";
 import { LoadingScreen } from "./src/LoadingScene";
 import { jakartaFonts, TypographyReady } from "./src/theme/typography";
+import { AuthScrollView } from "./src/auth/AuthLayout";
 import { OnboardingScreen, type Plan } from "./src/auth/AuthScreens";
 import { apiRequest, completeAuthLink, endSession, loadProfile, saveProfile, type OnboardingProfile } from "./src/api";
 import { supabase } from "./src/auth/supabase";
@@ -536,9 +537,9 @@ function Workspace({ fontsPending }: { fontsPending: boolean }) {
       <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }}>
         <StatusBar style={isDark ? "light" : "dark"} />
         <StudyBackdrop night={isDark} />
-        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ alignItems: "center", paddingHorizontal: 22, paddingVertical: 22 }}>
+        <AuthScrollView contentContainerStyle={{ alignItems: "center", padding: 22 }}>
           <View style={{ width: "100%", maxWidth: 560, gap: 18 }}>{children}</View>
-        </ScrollView>
+        </AuthScrollView>
       </SafeAreaView>
     </Theme.Provider>
   );

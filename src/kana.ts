@@ -26,8 +26,31 @@ const small = [
   ["ぅ", "う", "とぅ", "tu"], ["ぇ", "え", "ふぇ", "fe"], ["ぉ", "お", "ふぉ", "fo"],
   ["ゎ", "わ", "くゎ", "kwa"], ["ゕ", "か", "ゕ", "ka"], ["ゖ", "け", "ゖ", "ke"],
 ];
+const chart = [
+  { title: "Basic kana", lines: [
+    ...rows.slice(0, 7).map(([glyphs]) => glyphs),
+    "や ゆ よ", "らりるれろ", "わ   を", "ん    ",
+  ] },
+  { title: "Dakuten", lines: ["がぎぐげご", "ざじずぜぞ", "だぢづでど", "ばびぶべぼ", "  ゔ  "] },
+  { title: "Handakuten", lines: ["ぱぴぷぺぽ"] },
+  { title: "Small kana", lines: ["ぁぃぅぇぉ", "ゃ ゅ ょ", "  っ  ", "ゎ    ", "ゕ  ゖ "] },
+];
+
+export function kanaChart(script: Script, visible: Kana[]) {
+  const byGlyph = new Map(visible.map(item => [item.glyph, item]));
+  return chart.map(({ title, lines }) => ({
+    title,
+    lines: lines.map(line => Array.from(line, ch => ch === " " ? undefined : byGlyph.get(convertKana(script, ch))))
+      .filter(line => line.some(Boolean)),
+  })).filter(section => section.lines.length);
+}
+
+function convertKana(script: Script, value: string) {
+  return script === "Hiragana" ? value : Array.from(value, ch => String.fromCharCode(ch.charCodeAt(0) + 96)).join("");
+}
+
 export function alphabet(script: Script): Kana[] {
-  const convert = (s: string) => script === "Hiragana" ? s : Array.from(s, ch => String.fromCharCode(ch.charCodeAt(0) + 96)).join("");
+  const convert = (s: string) => convertKana(script, s);
   const regular = rows.flatMap(([letters, readings]) => Array.from(letters, (ch, i) => ({
     glyph: convert(ch), reading: readings.split(" ")[i], base: convert(ch === "ゔ" ? "う" : ch),
     sound: ch === "を" ? "お" : ch === "ぢ" ? "じ" : ch === "づ" ? "ず" : ch,

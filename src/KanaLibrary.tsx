@@ -2,7 +2,7 @@ import React, { useEffect, useState } from "react";
 import { Image, Modal, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import Search from "lucide-react-native/icons/search";
-import { alphabet, answer, fresh, plan, status, type Kana, type Progress, type Script } from "./kana";
+import { alphabet, answer, kanaChart, fresh, plan, status, type Kana, type Progress, type Script } from "./kana";
 import { KanaPractice } from "./KanaPractice";
 import { JourneySheet } from "./journey/JourneySheet";
 import { LessonAction, useLessonColors } from "./lesson/LessonUI";
@@ -93,18 +93,33 @@ export function KanaLibrary({ script, progress = fresh, save, speed, celebration
           <T size={11}>{state}</T>
         </View>)}
       </View>
-      <View style={{ flexDirection: "row", flexWrap: "wrap" }}>
-        {visible.map(item => {
-          const state = status(cards[item.glyph], now);
-          return <View key={item.glyph} style={{ width: "20%", padding: 3 }}>
-            <Tap label={item.glyph + ", " + item.reading + ", " + state} onPress={() => setPreview(item)}
-              style={{ backgroundColor: colors[state], minHeight: 46, aspectRatio: 1, justifyContent: "center", alignItems: "center", borderRadius: 10 }}>
-              <T size={26}>{item.glyph}</T>
-            </Tap>
-          </View>;
-        })}
-        {!visible.length && <T color={c.muted}>No characters found.</T>}
-      </View>
+      {kanaChart(script, visible).map(section => (
+        <View key={section.title} style={{ gap: 6 }}>
+          <T bold size={17}>{section.title}</T>
+          <View style={{ flexDirection: "row" }}>
+            {["a", "i", "u", "e", "o"].map(vowel => (
+              <View key={vowel} style={{ width: "20%", alignItems: "center" }}>
+                <T bold color={c.muted}>{vowel}</T>
+              </View>
+            ))}
+          </View>
+          {section.lines.map(line => (
+            <View key={line.find(Boolean)?.glyph} style={{ flexDirection: "row" }}>
+              {line.map((item, column) => {
+                if (!item) return <View key={column} style={{ width: "20%" }} />;
+                const state = status(cards[item.glyph], now);
+                return <View key={item.glyph} style={{ width: "20%", padding: 3 }}>
+                  <Tap label={item.glyph + ", " + item.reading + ", " + state} onPress={() => setPreview(item)}
+                    style={{ backgroundColor: colors[state], minHeight: 46, aspectRatio: 1, justifyContent: "center", alignItems: "center", borderRadius: 10 }}>
+                    <T size={26}>{item.glyph}</T>
+                  </Tap>
+                </View>;
+              })}
+            </View>
+          ))}
+        </View>
+      ))}
+      {!visible.length && <T color={c.muted}>No characters found.</T>}
     </Panel>
     {preview && <JourneySheet title={preview.glyph} eyebrow={script + " · " + status(cards[preview.glyph], now)}
       close={() => setPreview(undefined)} reducedMotion={reduced}>

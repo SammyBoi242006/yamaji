@@ -1,7 +1,24 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import paths from "../src/kana-strokes.json" with { type: "json" };
-import { alphabet, answer, fresh, plan, status, matchesStroke, strokePoints, padPoint, acceptsReading, distractors } from "../src/kana.ts";
+import { alphabet, kanaChart, answer, fresh, plan, status, matchesStroke, strokePoints, padPoint, acceptsReading, distractors } from "../src/kana.ts";
+
+test("both kana charts preserve vowel columns and show every glyph once", () => {
+  for (const script of ["Hiragana", "Katakana"]) {
+    const all = alphabet(script);
+    const sections = kanaChart(script, all);
+    const lines = sections.flatMap(section => section.lines);
+    assert.deepEqual(lines.flat().filter(Boolean).map(k => k.glyph).sort(), all.map(k => k.glyph).sort());
+    assert.ok(lines.every(line => line.length === 5));
+    const readings = line => line.map(k => k?.reading ?? "-").join(" ");
+    assert.equal(readings(lines[7]), "ya - yu - yo");
+    assert.equal(readings(lines[8]), "ra ri ru re ro");
+    assert.equal(readings(lines[9]), "wa - - - wo");
+    assert.equal(readings(lines[10]), "n - - - -");
+    const filtered = kanaChart(script, all.filter(k => k.reading === "yu"));
+    assert.equal(readings(filtered[0].lines[0]), "- - yu - -");
+  }
+});
 
 const day = 86400000;
 test("pad coordinates share the rendered bounds, including fractional sizes", () => {
