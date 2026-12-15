@@ -47,11 +47,12 @@ Deno.test("the full Section 1 authoring graph preserves Phase 5 and exhaustively
   assert.equal(courseById(course.id, 1), firstSteps.course);
 });
 
-Deno.test("the public First Steps release preserves the legacy catalogue and requires sign-in for playback", async () => {
+Deno.test("the public First Steps release is the only N5 catalogue entry and requires sign-in for playback", async () => {
   const request = (path: string) => courseController(new Request("http://local" + path), {} as RequestContext, path,
     { firstStepsPreview: false, firstStepsRelease: true, curriculumPreview: false });
   const catalogue = await (await request("/courses"))!.json();
-  assert.equal(catalogue.courses[0].courseId, "japanese-foundations");
+  assert.deepEqual(catalogue.courses.filter((item: { level: string }) => item.level === "N5"), [catalogue.firstSteps]);
+  assert.equal(catalogue.courses[0].title, "First Steps");
   assert.equal(catalogue.firstSteps.courseId, course.id);
   const publicRoadmap = await (await request("/courses/" + course.id))!.json();
   assert.equal(publicRoadmap.earlyAccess, true);

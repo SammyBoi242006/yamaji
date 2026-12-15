@@ -34,11 +34,11 @@ export function useJourneyColors() {
   return {
     ...c,
     panel: night ? "#24372C" : "#E7EDE0",
-    trail: night ? "#5F7C68" : "#728A76",
-    passed: night ? "#769980" : "#50745C",
+    trail: night ? "#5F7C68" : "#8FB982",
+    passed: night ? "#769980" : "#368457",
     passedEdge: night ? "#355544" : "#345341",
-    current: night ? "#B57455" : "#9C4F37",
-    currentEdge: night ? "#704331" : "#663523",
+    current: night ? "#489B30" : "#4FAD30",
+    currentEdge: night ? "#295F24" : "#337529",
     ring: night ? "#F1B59A" : c.accent,
     badge: night ? "#E8BEA1" : c.wash,
     badgeInk: night ? "#48291E" : c.accent,
@@ -80,7 +80,7 @@ const LearningNode = memo(function LearningNode({ node, state, current, fraction
     <View importantForAccessibility="no-hide-descendants" accessibilityElementsHidden style={{ width: 86, height: 90, alignItems: "center", paddingTop: 7 }}>
       {focused && <NodeProgressRing color={c.ring} track={c.line} fraction={state.status === "in-progress" ? fraction : undefined} />}
       <View style={{ width: 70, height: 76, borderRadius: 35, backgroundColor: edge }}>
-        <View style={{ width: 70, height: 70, borderRadius: 35, borderWidth: 1.5, borderColor: focused ? "#F8D9BF" : c.line,
+        <View style={{ width: 70, height: 70, borderRadius: 35, borderWidth: 1.5, borderColor: focused ? "#D9FBAE" : c.line,
           backgroundColor: fill, alignItems: "center", justifyContent: "center" }}>
           {node.kind === "writing" ? <T bold size={32} color={icon}>{writingGlyphs[node.id] ?? (node.id.startsWith("kata") ? "ア" : "あ")}</T>
             : <Icon size={31} strokeWidth={1.7} color={icon} />}
@@ -92,7 +92,7 @@ const LearningNode = memo(function LearningNode({ node, state, current, fraction
       </View>}
     </View>
     <T bold={focused} size={15} color={muted ? c.muted : c.ink}
-      style={{ textAlign: "center", paddingHorizontal: 4, backgroundColor: c.bg, borderRadius: 5 }}>{node.title}</T>
+      style={{ textAlign: "center", paddingHorizontal: 4, backgroundColor: c.surface, borderRadius: 10, paddingVertical: 3 }}>{node.title}</T>
     {(focused || state.status === "reinforce" || state.status === "verified") && <T size={12} bold
       color={focused ? c.badgeInk : c.ink}
       style={{ textAlign: "center", paddingHorizontal: 9, paddingVertical: 3, borderRadius: 7, backgroundColor: focused ? c.badge : c.panel }}>

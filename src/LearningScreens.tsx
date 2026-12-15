@@ -1,10 +1,9 @@
 import React, { useEffect, useState } from "react";
 import { AppState, View } from "react-native";
 import type { Grade } from "ts-fsrs";
-import { exerciseLabels, mockMinutes, mockQuestionCount, mockSections } from "../supabase/functions/_shared/learning";
+import { exerciseLabels } from "../supabase/functions/_shared/learning";
 import { formatInterval, reviewIntervals, reviewRatings, type ReviewCards, type WeakItem } from "./learningProgress";
-import { levels, type Level } from "./study";
-import { Button, Chips, Item, Label, Panel, T, Tap, row, useTheme } from "./ui";
+import { Button, Item, Label, Panel, T, Tap, row, useTheme } from "./ui";
 
 function useReviewTime() {
   const [now, setNow] = useState(Date.now);
@@ -17,15 +16,14 @@ function useReviewTime() {
   return now;
 }
 
-export function LearningActions({ cards, review, focus, mock }: {
-  cards: ReviewCards; review: () => void; focus: () => void; mock: () => void;
+export function LearningActions({ cards, review, focus }: {
+  cards: ReviewCards; review: () => void; focus: () => void;
 }) {
   const now = useReviewTime();
   const due = Object.values(cards).filter(card => card.schedule.due <= now).length;
-  return <Panel>
+  return <Panel style={{ borderRadius: 20, borderWidth: 0, padding: 16, gap: 6 }}>
     <Item title="Spaced review" info={due ? `${due} ${due === 1 ? "card" : "cards"} due` : "Review queue and upcoming cards"} onPress={review} />
     <Item title="Focused practice" info="Revisit questions you’ve missed" onPress={focus} />
-    <Item title="Mock test" info={`${mockQuestionCount} questions · ${mockMinutes} minutes · 3 sections`} onPress={mock} />
   </Panel>;
 }
 
@@ -39,7 +37,7 @@ export function StudyQueue({ cards, rate }: { cards: ReviewCards; rate: (key: st
     <T display size={26}>{sorted.length ? "You’re caught up" : "Your review queue is empty"}</T>
     <T color={c.muted}>{sorted.length
       ? `Next review ${new Date(sorted[0][1].schedule.due).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}`
-      : "Missed quiz answers appear here. You can also add cards from a session review."}</T>
+      : "Questions you answered incorrectly appear here automatically."}</T>
   </Panel>;
 
   const [key, card] = sorted[0];
@@ -75,21 +73,5 @@ export function FocusSetup({ items, start }: { items: WeakItem[]; start: () => v
       </View>)}
       <Button title="Start focused practice" onPress={start} />
     </>}
-  </Panel>;
-}
-
-export function AssessmentSetup({ kind, level, start }: { kind: "reading" | "mock"; level: Level; start: (selected: Level, minutes: number) => void }) {
-  const c = useTheme();
-  const [selected, select] = useState(level);
-  const [minutes, setMinutes] = useState(String(mockMinutes));
-  return <Panel>
-    <T color={c.muted}>{kind === "mock"
-      ? `${mockQuestionCount} questions. The timer runs across all sections, and answers appear after submission.`
-      : "Read short Japanese passages and answer comprehension questions."}</T>
-    {kind === "mock" && <View style={{ gap: 6 }}>{mockSections.map(section => <T key={section} bold>{section}</T>)}</View>}
-    <Label>JLPT LEVEL</Label>
-    <Chips items={levels} value={selected} choose={select} />
-    {kind === "mock" && <><Label>TIME LIMIT IN MINUTES</Label><Chips items={["10", "15", "20", "30"]} value={minutes} choose={setMinutes} /></>}
-    <Button title={kind === "mock" ? "Start mock test" : "Start reading practice"} onPress={() => start(selected, Number(minutes))} />
   </Panel>;
 }

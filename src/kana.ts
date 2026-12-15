@@ -1,6 +1,6 @@
 export type Script = "Hiragana" | "Katakana";
 export type Kana = { glyph: string; reading: string; sound: string; base: string; example?: string };
-export type Skill = "study" | "write" | "read" | "listen" | "find" | "recall" | "dictation";
+export type Skill = "arrange" | "study" | "write" | "read" | "listen" | "find" | "recall" | "dictation";
 type Task = { glyph: string; skill: Skill };
 type Evidence = { level: number; due: number; misses: number; confusedWith?: string; recovery?: boolean };
 type Memory = Evidence & { skills?: Partial<Record<Skill, Evidence>>; lastPractice?: number };
@@ -90,6 +90,7 @@ function reviewSkills(card: Memory, now: number): Skill[] {
   for (const skill of core) if (!card.skills[skill]) selected.push(skill);
   // Introduce unaided listening and reverse recognition after the first lesson.
   if (!card.skills.dictation && selected.includes("listen")) selected.push("dictation");
+  if (!card.skills.arrange && selected.includes("read")) selected.push("arrange");
   if (!card.skills.find && selected.includes("read")) selected.push("find");
   return selected;
 }
@@ -117,7 +118,7 @@ export function plan(letters: readonly { glyph: string }[], progress: Progress, 
   }
   insertReviews();
   for (const glyph of group) queue.push({ glyph, skill: "study" }, { glyph, skill: "write" });
-  for (const skill of ["read", "listen", "recall"] as const) {
+  for (const skill of ["read", "arrange", "listen", "recall"] as const) {
     insertReviews();
     const order = skill === "listen" ? [...group.slice(2), ...group.slice(0, 2)] : group;
     for (const glyph of order) queue.push({ glyph, skill });

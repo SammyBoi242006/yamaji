@@ -34,7 +34,7 @@ export function authorFirstSteps(units: FirstStepsUnit[], options: { version?: n
   const keys = new Map<string, string[]>();
   const flags: string[] = [];
   const chapters: Chapter[] = [];
-  const course: Course = { id: firstStepsId, version, level: "N5", title: "Japanese Foundations",
+  const course: Course = { id: firstStepsId, version, level: "N5", title: "First Steps",
     description: version > 1 ? "Read hiragana and katakana and take your first steps in everyday Japanese." : "Start reading Japanese with the first ten hiragana.", preview: true, playablePreview: true,
     chapters, final: [], completeEdition: false };
 

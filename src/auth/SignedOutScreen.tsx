@@ -1,56 +1,52 @@
 import React, { useState } from "react";
-import { Image, StyleSheet, View, useWindowDimensions } from "react-native";
-import { Text } from "../theme/typography";
-import ArrowRight from "lucide-react-native/icons/arrow-right";
-import { Tap } from "../ui";
+import { ScrollView, View, useWindowDimensions } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+import { StatusBar } from "expo-status-bar";
+import { T, Tap } from "../ui";
+import { Valley } from "../Valley";
 import { AccountScreen } from "./AccountScreen";
-import { AuthLayout, AuthWordmark, authColors, authStyles } from "./AuthLayout";
+import { AuthLayout } from "./AuthLayout";
+import { OnboardingScreen, type Plan } from "./AuthScreens";
 
-export function SignedOutScreen({ linkError, clearLinkError }: { linkError: string; clearLinkError: () => void }) {
-  const [started, setStarted] = useState(false);
-  const { width, height } = useWindowDimensions();
-  const illustrationSize = Math.min(Math.max(0, width - 48), 412, Math.max(180, height * 0.43));
-
-  if (started || linkError) {
-    return (
-      <AuthLayout key="account">
-        <AccountScreen
-          linkError={linkError}
-          clearLinkError={() => { setStarted(true); clearLinkError(); }}
-          onBack={() => { clearLinkError(); setStarted(false); }}
-        />
-      </AuthLayout>
-    );
-  }
-
-  return (
-    <AuthLayout key="welcome" welcome>
-      <View style={styles.content}>
-        <AuthWordmark />
-        <Image
-          accessible={false}
-          source={require("../../assets/yamaji-welcome.jpg")}
-          resizeMode="cover"
-          style={[styles.illustration, { width: illustrationSize, height: illustrationSize }]}
-        />
-        <View style={styles.copy}>
-          <Text accessibilityRole="header" style={styles.title}>Your path to Japanese</Text>
-          <Text style={styles.description}>Build a daily practice with kana, kanji, vocabulary and grammar.</Text>
-        </View>
-        <Tap label="Start your journey" onPress={() => setStarted(true)} style={authStyles.primary}>
-          <Text style={authStyles.primaryText}>Start your journey</Text>
-          <View style={styles.arrow} pointerEvents="none"><ArrowRight size={20} color={authColors.onAccent} /></View>
-        </Tap>
+export function SignedOutScreen({ linkError, clearLinkError, draft, setDraft }: {
+  linkError: string; clearLinkError: () => void; draft?: Plan; setDraft: (plan?: Plan) => void;
+}) {
+  const [screen, show] = useState<"welcome" | "plan" | "account">("welcome");
+  const { height, width } = useWindowDimensions();
+  const scene = Math.min(width * 1.24, Math.max(315, height * .56));
+  if (screen === "account" || linkError) return <AuthLayout>
+    <AccountScreen linkError={linkError} clearLinkError={() => { show("account"); clearLinkError(); }}
+      onBack={() => { clearLinkError(); show(draft ? "plan" : "welcome"); }} />
+  </AuthLayout>;
+  if (screen === "plan") return <AuthLayout>
+    <View style={{ padding: 22 }}>
+      <OnboardingScreen initialName={draft?.display_name ?? ""} draft={draft} saving={false} error=""
+        onBack={() => show("welcome")} onComplete={value => { setDraft(value); show("account"); }} />
+    </View>
+  </AuthLayout>;
+  return <View style={{ flex: 1, backgroundColor: "#123D2A" }}>
+    <StatusBar style="dark" />
+    <ScrollView contentContainerStyle={{ flexGrow: 1 }}>
+      <View style={{ height: scene, alignItems: "center" }}>
+        <Valley height={scene}/>
+        <SafeAreaView edges={["top"]} style={{ position: "absolute", top: 12 }}>
+          <T size={26} bold color="#123D2A" style={{ backgroundColor: "#FFFFF1E8", paddingHorizontal: 16, paddingVertical: 5, borderRadius: 22 }}>山路  Yamaji</T>
+        </SafeAreaView>
       </View>
-    </AuthLayout>
-  );
+      <SafeAreaView edges={["bottom"]} style={{ flexGrow: 1, justifyContent: "space-evenly", paddingHorizontal: 24, gap: 22, paddingVertical: 14, maxWidth: 490, width: "100%", alignSelf: "center" }}>
+        <View style={{ gap: 12 }}>
+          <T size={34} bold color="#FCFFE9" style={{ textAlign: "center", letterSpacing: -1 }}>Your path to Japanese</T>
+          <T size={16} color="#D6EBD6" style={{ textAlign: "center", lineHeight: 24 }}>Learn your first kana or prepare for the JLPT with a little practice every day.</T>
+        </View>
+        <View style={{ gap: 8 }}>
+          <Tap onPress={() => show("plan")} style={{ backgroundColor: "#B9EF67", borderBottomWidth: 5, borderColor: "#72AE41", padding: 16, borderRadius: 19, alignItems: "center" }}>
+            <T bold size={18} color="#123D2A">Start learning</T>
+          </Tap>
+          <Tap onPress={() => { setDraft(); show("account"); }} style={{ minHeight: 48, justifyContent: "center", alignItems: "center" }}>
+            <T bold color="#FCFFE9">Already have an account? Log in</T>
+          </Tap>
+        </View>
+      </SafeAreaView>
+    </ScrollView>
+  </View>;
 }
-
-const styles = StyleSheet.create({
-  content: { paddingHorizontal: 24, paddingVertical: 22, gap: 22 },
-  illustration: { alignSelf: "center", borderRadius: 24, backgroundColor: authColors.surface },
-  copy: { alignItems: "center", gap: 9 },
-  title: { color: authColors.text, fontSize: 36, fontWeight: "600", textAlign: "center", letterSpacing: -0.8 },
-  description: { color: authColors.muted, fontSize: 15, lineHeight: 22, maxWidth: 290, textAlign: "center" },
-  arrow: { position: "absolute", right: 18, top: 0, bottom: 0, justifyContent: "center" },
-});

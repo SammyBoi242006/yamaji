@@ -32,7 +32,8 @@ Deno.test("the preview contains all 140 specified items and is excluded from pro
   assert.equal(firstSteps.audioManifest.filter(entry => entry.japanese === "え").length, 2);
   assert.equal(firstSteps.audioManifest.filter(entry => entry.pronunciationReview === "pending").length, 21);
   assert.equal(firstSteps.instruction.length, 10);
-  assert.equal(availability()[0].courseId, "japanese-foundations");
+  assert.equal(availability(false)[0].available, false);
+  assert.equal(availability(false)[0].courseId, undefined);
   assert.equal(availability(true)[0].courseId, firstStepsId);
   assert.equal(courseById("japanese-foundations")?.version, 3);
   const url = "/courses/" + firstStepsId;

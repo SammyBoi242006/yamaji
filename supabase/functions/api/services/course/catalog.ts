@@ -66,12 +66,12 @@ export function courseById(id: string, version?: number, preview = false) {
   const editions = version !== undefined || preview ? versions : published;
   return editions.findLast(course => course.id === id && (version === undefined || course.version === version));
 }
-export function availability(firstStepsPreview = false): CourseAvailability[] {
+export function availability(firstStepsEnabled: boolean): CourseAvailability[] {
   return ([
-    ["N5", "Japanese Foundations"], ["N4", "Everyday Japanese"], ["N3", "Independent Japanese"],
+    ["N5", "First Steps"], ["N4", "Everyday Japanese"], ["N3", "Independent Japanese"],
     ["N2", "Advanced Japanese"], ["N1", "Japanese Mastery"],
   ] as const).map(([level, title]) => {
-    const course = level === "N5" && firstStepsPreview ? firstSteps.course : published.find(item => item.level === level);
+    const course = level === "N5" && firstStepsEnabled ? firstSteps.course : undefined;
     return { level, title, available: !!course, courseId: course?.id };
   });
 }

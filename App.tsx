@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   BackHandler,
   Image,
@@ -31,6 +31,7 @@ import {
   row,
 } from "./src/ui";
 import { KanjiReel, SeasonalMatch } from "./src/FieldExercises";
+import { StudyBackdrop } from "./src/theme/StudyBackdrop";
 import { Home } from "./src/Home";
 import { KanaLibrary } from "./src/KanaLibrary";
 import { KanjiLevel } from "./src/KanjiLevel";
@@ -39,8 +40,9 @@ import { status as characterStatus, type Script } from "./src/kana";
 import { KanjiPreview } from "./src/KanjiPractice";
 import { CourseActivity } from "./src/Learn";
 import { LearnJourneyScreen } from "./src/journey/LearnJourneyScreen";
-import { SmartLearning } from "./src/SmartLearning";
-import { AssessmentSetup, FocusSetup, LearningActions, StudyQueue } from "./src/LearningScreens";
+import { Statistics } from "./src/Statistics";
+import { Practice, ComprehensionSetup } from "./src/Practice";
+import { FocusSetup, LearningActions, StudyQueue } from "./src/LearningScreens";
 import { weakItems } from "./src/learningProgress";
 import { mockQuestionCount, mockSubjects, type LearningRequest } from "./supabase/functions/_shared/learning";
 import { Collection, Library, LibraryDeck, libraryDark, libraryLight } from "./src/Library";
@@ -48,8 +50,6 @@ import type { Deck, Shelf } from "./src/libraryData";
 import type { StudyEntry } from "./src/kanjiLearning";
 import {
   EntryDetail,
-  Practice,
-  PracticeSkillScreen,
   Quiz,
   Result,
 } from "./src/StudyScreens";
@@ -57,16 +57,15 @@ import {
   Achievements,
   Profile,
   Settings,
-  Statistics,
   useJournal,
   learnerActivity,
 } from "./src/Journal";
-import { Entry, Level, PracticeSkill, PracticeSubject, Session, Subject, streak } from "./src/study";
+import { Entry, Level, PracticeSkill, Session, Subject, score, streak } from "./src/study";
 import * as Linking from "expo-linking";
 import { SignedOutScreen } from "./src/auth/SignedOutScreen";
 import { LoadingScreen } from "./src/LoadingScene";
 import { jakartaFonts, TypographyReady } from "./src/theme/typography";
-import { OnboardingScreen } from "./src/auth/AuthScreens";
+import { OnboardingScreen, type Plan } from "./src/auth/AuthScreens";
 import { apiRequest, completeAuthLink, endSession, loadProfile, saveProfile, type OnboardingProfile } from "./src/api";
 import { supabase } from "./src/auth/supabase";
 import type { Session as AuthSession } from "@supabase/supabase-js";
@@ -76,8 +75,7 @@ const learnEnabled = process.env.EXPO_PUBLIC_LEARN_ENABLED !== "false";
 type Tab = (typeof tabs)[number];
 type Page =
   | { name: Script }
-  | { name: Tab | "Profile" | "Achievements" | "Reel" | "Seasonal" | "Queue" | "Focus" | "Mock" }
-  | { name: "Smart"; levelOverride?: Level }
+  | { name: Tab | "Profile" | "Achievements" | "Reel" | "Seasonal" | "Queue" | "Focus" }
   | { name: "Card"; entry: Entry }
   | { name: "Collection"; shelf: Shelf }
   | { name: "Deck"; deck: Deck }
@@ -88,6 +86,7 @@ type Page =
       plan: LearningRequest;
       timeLimit: number;
       examMinutes?: number;
+      listening?: boolean;
     }
   | { name: "Review"; session: Session };
 type Route = Page & { subject?: Subject; filter?: Level };
@@ -113,13 +112,11 @@ const titles = {
   Listening: "Listening practice",
   Queue: "Spaced review",
   Focus: "Focused practice",
-  Mock: "Mock test",
-  Smart: "Smart Learning",
   Stats: "Study statistics",
   Settings: "Settings",
   Profile: "Study profile",
   Achievements: "Achievements",
-  Card: "Study card",
+  Card: "Kanji of the day",
   Collection: "Collection",
   Deck: "Study card",
   Quiz: "Practice session",
@@ -139,13 +136,11 @@ const jp = {
   Listening: "聴解",
   Queue: "復習",
   Focus: "重点練習",
-  Mock: "模擬試験",
-  Smart: "学習",
   Stats: "記録",
   Settings: "設定",
   Profile: "学習者",
   Achievements: "達成",
-  Card: "学習",
+  Card: "今日の漢字",
   Collection: "図書室",
   Deck: "学習",
   Quiz: "練習",
@@ -184,6 +179,7 @@ function Workspace({ fontsPending }: { fontsPending: boolean }) {
   const studyHistory = [...activity.practice, ...Object.values(activity.lessons).map(time => ({ time }))];
   const streakDays = streak(studyHistory);
   const [authReady, setAuthReady] = useState(false);
+  const [draft, setDraft] = useState<Plan>();
   const [profile, setProfile] = useState<OnboardingProfile | null>(null);
   const [loadedUser, setLoadedUser] = useState<string | null>(null);
   const [savingProfile, setSavingProfile] = useState(false);
@@ -196,7 +192,6 @@ function Workspace({ fontsPending }: { fontsPending: boolean }) {
   const [stack, setStack] = useState<Route[]>([{ name: "Home" }]);
   const [preview, previewKanji] = useState<StudyEntry>();
   const [quizExit, setQuizExit] = useState<{ leave: () => void } | null>(null);
-  const quizScroll = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const page = stack[stack.length - 1];
   const tab = stack[0].name;
   const inLibrary = page.name === "Library" || page.name === "Collection" || page.name === "Deck";
@@ -243,7 +238,19 @@ function Workspace({ fontsPending }: { fontsPending: boolean }) {
     setLoadedUser(null);
     setProfileError("");
     loadProfile(session.access_token)
-      .then((value) => active && setProfile(value))
+      .then(async value => {
+        if (!active) return;
+        if (draft && !value?.onboarding_completed) {
+          try { value = await saveProfile(session.access_token, draft); }
+          catch (error) {
+            if (active) setSaveError(error instanceof Error ? error.message : "Could not save your plan.");
+          }
+        }
+        if (active) {
+          setProfile(value);
+          if (value?.onboarding_completed) setDraft(undefined);
+        }
+      })
       .catch((error: unknown) => active && setProfileError(error instanceof Error ? error.message : "Your profile could not be loaded."))
       .finally(() => active && setLoadedUser(session.user.id));
     return () => { active = false; };
@@ -277,16 +284,8 @@ function Workspace({ fontsPending }: { fontsPending: boolean }) {
     });
     return () => sub.remove();
   }, [stack.length, tab, page.name]);
-  function start(
-    subjects: PracticeSubject[],
-    selectedLevels: Level[],
-    count = 10,
-    timeLimit = 20,
-  ) {
-    openQuiz({ mode: "practice", subjects, levels: selectedLevels, count }, timeLimit);
-  }
-  function openQuiz(plan: LearningRequest, timeLimit = 0, examMinutes?: number) {
-    push({ name: "Quiz", plan, timeLimit, examMinutes });
+  function openQuiz(plan: LearningRequest, timeLimit = 0, examMinutes?: number, listening = false) {
+    push({ name: "Quiz", plan, timeLimit, examMinutes, listening });
   }
   function body(r: Route) {
     switch (r.name) {
@@ -297,12 +296,15 @@ function Workspace({ fontsPending }: { fontsPending: boolean }) {
       case "Home":
         return (
           <Home
+            name={profile?.display_name || "there"} goal={profile?.daily_goal_minutes ?? 10}
+            minutes={Math.floor(data.history.filter(s => (!s.learner || s.learner === learner) && new Date(s.time).toDateString() === new Date().toDateString()).reduce((sum, s) => sum + s.seconds, 0) / 60)}
+            resume={learnEnabled ? () => go({ name: "Learn" }) : undefined}
             kana={name => push({ name })}
             radicals={() => setStack([{ name: "Library" }, { name: "Collection", shelf: { kind: "Radicals", scope: "All" } }])}
-            learned={data.learned}
+            journal={data} learner={learner!}
             level={data.level}
             history={studyHistory}
-            study={() => push({ name: "Smart" })}
+            study={() => go({ name: "Practice" })}
             entry={(entry) => push({ name: "Card", entry })}
             library={(subject, filter) => setStack(filter ? [
               { name: "Library", subject }, { name: "Collection", shelf: { kind: subject || "Kanji", scope: filter } },
@@ -324,8 +326,8 @@ function Workspace({ fontsPending }: { fontsPending: boolean }) {
         );
       case "Learn":
         return <LearnJourneyScreen level={data.level} token={session?.access_token ?? ""} learner={session?.user.id ?? ""}
-          streak={streakDays} brand={brand(true)} profile={profileButton} visible={page.name === "Learn"}
-          open={(course, target, resume, timed) => push({ name: "CourseRun", course, target, resume, timed })} review={levelOverride => push({ name: "Smart", levelOverride })} />;
+          journal={data} visible={page.name === "Learn"}
+          open={(course, target, resume, timed) => push({ name: "CourseRun", course, target, resume, timed })} review={filter => go({ name: "Practice", filter })} />;
       case "CourseRun":
         return <CourseActivity course={r.course} target={r.target} resume={r.resume} timed={r.timed} token={session?.access_token ?? ""} learner={session?.user.id ?? ""}
           readings={data.readings} speed={data.speed} autoplay={data.courseAutoplay} preferredInput={data.courseKana}
@@ -345,20 +347,16 @@ function Workspace({ fontsPending }: { fontsPending: boolean }) {
       case "Deck":
         return <LibraryDeck deck={r.deck} learned={data.learned} toggle={id => store.toggle(id, learner!)} speed={data.speed} readings={data.readings} />;
       case "Practice":
-        return <View style={{ gap: 16 }}>
-          <Button title="Smart Learning" onPress={() => push({ name: "Smart" })} />
-          <Practice level={data.level} start={start} openSkill={name => push({ name })}
-            learningActions={<LearningActions cards={data.reviewCards} review={() => push({ name: "Queue" })}
-              focus={() => push({ name: "Focus" })} mock={() => push({ name: "Mock" })} />} />
-        </View>;
-      case "Smart":
-        return <SmartLearning token={session?.access_token ?? ""} levelOverride={r.levelOverride}
-          complete={id => store.recordLesson(learner!, "smart:" + id, Date.now())} />;
+        return <Practice level={r.filter ?? data.level}
+          start={(subjects, levels, count, seconds) => openQuiz({ mode: "practice", subjects, levels, count }, seconds)}
+          sample={(level, minutes) => openQuiz({ mode: "mock", subjects: mockSubjects, levels: [level], count: mockQuestionCount }, 0, minutes)}
+          openSkill={name => push({ name, filter: r.filter })}
+          learningActions={<LearningActions cards={data.reviewCards} review={() => push({ name: "Queue" })}
+            focus={() => push({ name: "Focus" })} />} />;
       case "Reading":
-        return <AssessmentSetup kind="reading" level={data.level} start={level =>
-          openQuiz({ mode: "practice", subjects: ["Reading"], levels: [level], count: 4 })} />;
       case "Listening":
-        return <PracticeSkillScreen skill={r.name} />;
+        return <ComprehensionSetup skill={r.name} level={r.filter ?? data.level} start={level =>
+          openQuiz({ mode: "practice", subjects: ["Reading"], levels: [level], count: 4 }, 0, undefined, r.name === "Listening")} />;
       case "Queue":
         return <StudyQueue cards={data.reviewCards} rate={(id, rating) => store.rateReview(id, rating, learner!)} />;
       case "Focus": {
@@ -371,9 +369,6 @@ function Workspace({ fontsPending }: { fontsPending: boolean }) {
           focus: items.map(({ itemKey, type }) => ({ itemKey, type })),
         })} />;
       }
-      case "Mock":
-        return <AssessmentSetup kind="mock" level={data.level} start={(level, minutes) =>
-          openQuiz({ mode: "mock", subjects: mockSubjects, levels: [level], count: mockQuestionCount }, 0, minutes)} />;
       case "Quiz":
         return (
           <Quiz
@@ -385,7 +380,8 @@ function Workspace({ fontsPending }: { fontsPending: boolean }) {
             token={session?.access_token || ""}
             exit={quizExit}
             stay={() => setQuizExit(null)}
-            next={() => quizScroll.current?.scrollTo({ y: 0, animated: false })}
+            listening={r.listening}
+            close={back}
             complete={(session) => {
               store.finish(session, learner!);
               setQuizExit(null);
@@ -396,10 +392,10 @@ function Workspace({ fontsPending }: { fontsPending: boolean }) {
       case "Review":
         return (
           <View style={{ gap: 16 }}>
-            <Result session={r.session} cards={data.reviewCards} addReview={store.addReview} />
+            <Result session={r.session} />
             <Button
               title={tab === "Stats" ? "Back to history" : tab === "Practice" ? "Back to practice" : "Back to study room"}
-              onPress={back}
+              onPress={() => setStack(current => current.slice(0, 1))}
             />
           </View>
         );
@@ -416,13 +412,15 @@ function Workspace({ fontsPending }: { fontsPending: boolean }) {
       case "Stats":
         return (
           <Statistics
-            data={data}
+            history={data.history} learner={learner!} records={data.courseLessons[learner!]}
+            streak={streakDays} practice={() => go({ name: "Practice" })}
             open={(session) => push({ name: "Review", session })}
           />
         );
       case "Profile":
         return (
           <Profile
+            learner={learner}
             name={profile?.display_name || ""}
             data={data}
             streakDays={streakDays}
@@ -476,7 +474,7 @@ function Workspace({ fontsPending }: { fontsPending: boolean }) {
             justifyContent: "center",
             paddingHorizontal: 0,
             minHeight: 57,
-            borderRadius: 9,
+            borderRadius: 19,
             backgroundColor: on ? c.wash : "transparent",
             gap: 4,
           }}
@@ -515,6 +513,7 @@ function Workspace({ fontsPending }: { fontsPending: boolean }) {
     setSavingProfile(true);
     try {
       setProfile(await saveProfile(session.access_token, value));
+      setDraft(undefined);
     } catch (error) {
       setSaveError(error instanceof Error ? error.message : "Your profile could not be saved.");
     } finally {
@@ -536,6 +535,7 @@ function Workspace({ fontsPending }: { fontsPending: boolean }) {
     <Theme.Provider value={c}>
       <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }}>
         <StatusBar style={isDark ? "light" : "dark"} />
+        <StudyBackdrop night={isDark} />
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ alignItems: "center", paddingHorizontal: 22, paddingVertical: 22 }}>
           <View style={{ width: "100%", maxWidth: 560, gap: 18 }}>{children}</View>
         </ScrollView>
@@ -543,7 +543,7 @@ function Workspace({ fontsPending }: { fontsPending: boolean }) {
     </Theme.Provider>
   );
   if (!authReady || fontsPending) return <LoadingScreen key="account" label="Restoring your account…" />;
-  if (!session) return <SignedOutScreen linkError={authError} clearLinkError={() => setAuthError("")} />;
+  if (!session) return <SignedOutScreen draft={draft} setDraft={setDraft} linkError={authError} clearLinkError={() => setAuthError("")} />;
   if (loadedUser !== session.user.id) return <LoadingScreen key={session.user.id} label="Loading your study profile…" />;
   if (profileError && !profile) return authFrame(
     <View style={{ gap: 12 }}>
@@ -554,7 +554,7 @@ function Workspace({ fontsPending }: { fontsPending: boolean }) {
   );
   if (!profile?.onboarding_completed) return authFrame(
     <OnboardingScreen
-      initialName={profile?.display_name || String(session.user.user_metadata?.full_name || session.user.user_metadata?.name || "")}
+      draft={draft} initialName={draft?.display_name || profile?.display_name || String(session.user.user_metadata?.full_name || session.user.user_metadata?.name || "")}
       saving={savingProfile}
       error={saveError}
       onComplete={finishOnboarding}
@@ -565,31 +565,39 @@ function Workspace({ fontsPending }: { fontsPending: boolean }) {
     <Theme.Provider value={c}>
       <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }}>
         <StatusBar style={isDark ? "light" : "dark"} />
-        {page.name !== "CourseRun" && page.name !== "Learn" && <View
+        <StudyBackdrop night={isDark} library={inLibrary} />
+        {page.name !== "CourseRun" && <View
           style={{
             ...between,
             paddingHorizontal: 18,
             paddingVertical: 8,
-            borderBottomWidth: 1,
-            borderColor: c.line,
+            gap: 5, flexWrap: "wrap",
           }}
         >
-          {brand()}
-          {profileButton}
+          {brand(true)}
+          <View style={{ ...row, gap: 6 }}>
+            <View style={{ paddingHorizontal: 12, paddingVertical: 9, backgroundColor: c.surface, borderRadius: 24 }}>
+              <T bold size={14}>{data.level}</T>
+            </View>
+            <Tap label={streakDays + " day streak, open stats"} onPress={() => go({ name: "Stats" })}
+              style={{ ...row, gap: 4, paddingHorizontal: 11, paddingVertical: 9, borderRadius: 24, backgroundColor: c.surface }}>
+              <Flame size={18} color="#E87329" fill="#FFB646"/><T bold size={14}>{streakDays}</T>
+            </Tap>
+            {profileButton}
+          </View>
         </View>}
         {stack.map((r, i) => r.name === "Learn" ? (
           <View key={i + r.name} style={{ flex: 1, display: i === stack.length - 1 ? "flex" : "none" }}>
             {!!store.error && <T color={c.accent}>{store.error}</T>}
             {body(r)}
           </View>
-        ) : r.name === "Collection" ? (
+        ) : r.name === "Collection" || r.name === "Quiz" ? (
           <View key={i + r.name} style={{ flex: 1, display: i === stack.length - 1 ? "flex" : "none" }}>{body(r)}</View>
         ) : r.name === "CourseRun" ? (
           <View key={i + r.name + r.course + r.target} style={{ flex: 1, display: i === stack.length - 1 ? "flex" : "none" }}>{body(r)}</View>
         ) : (
           <ScrollView
             key={i + r.name + (r.subject || "") + (r.filter || "")}
-            ref={r.name === "Quiz" ? quizScroll : undefined}
             style={{
               flex: 1,
               display: i === stack.length - 1 ? "flex" : "none",
@@ -612,42 +620,15 @@ function Workspace({ fontsPending }: { fontsPending: boolean }) {
                   <T color={c.muted}>Back</T>
                 </Tap>
               )}
-              <View style={between}>
-                <View style={{ flex: 1, gap: 6 }}>
-                  <Label>
-                    {r.name === "Home"
-                      ? new Date()
-                          .toLocaleDateString("en-US", {
-                            weekday: "long",
-                            month: "long",
-                            day: "numeric",
-                          })
-                          .toUpperCase()
-                      : jp[r.name]}
-                  </Label>
-                  <T display size={34}>
-                    {r.name === "Deck" ? r.deck.kind === "Grammar" ? "Grammar lesson" : r.deck.kind + " cards" : titles[r.name]}
-                  </T>
+              {r.name !== "Home" && r.name !== "Practice" && r.name !== "Stats" && <View style={{ gap: 5 }}>
+                <View style={between}>
+                  <Label>{jp[r.name]}</Label>
+                  {r.name === "Review" && <T bold color={c.accent}>{score(r.session)} / {r.session.answers.length} correct</T>}
                 </View>
-                {r.name !== "Home" && r.name !== "Deck" && r.name !== "Library" && <View style={row}>
-                  <View
-                    style={{
-                      ...row,
-                      gap: 5,
-                      borderWidth: 1,
-                      borderColor: c.line,
-                      borderRadius: 22,
-                      paddingHorizontal: 11,
-                      paddingVertical: 7,
-                    }}
-                  >
-                    <Flame size={15} color={c.accent} />
-                    <T size={12} bold>
-                      {streakDays} day streak
-                    </T>
-                  </View>
-                </View>}
-              </View>
+                <T display size={32}>
+                  {r.name === "Deck" ? r.deck.kind === "Grammar" ? "Grammar lesson" : r.deck.kind + " cards" : titles[r.name]}
+                </T>
+              </View>}
               {!!store.error && <T color={c.accent}>{store.error}</T>}
               {body(r)}
             </View>
@@ -657,9 +638,8 @@ function Workspace({ fontsPending }: { fontsPending: boolean }) {
           style={{
             ...row,
             gap: 0,
-            borderTopWidth: 1,
-            borderColor: c.line,
-            padding: 4,
+            marginHorizontal: 7, marginVertical: 5, borderRadius: 24,
+            padding: 5,
             backgroundColor: c.surface,
           }}
         >

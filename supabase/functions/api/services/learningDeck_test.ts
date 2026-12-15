@@ -46,3 +46,22 @@ Deno.test("mock layout is complete at all levels and exact missed formats are pi
   assert(deck);
   assert.deepEqual(deck.questions.slice(0, 2).map(({ itemKey, type }) => ({ itemKey, type })), focus);
 });
+
+Deno.test("custom quizzes cover selected subjects and keep passage practice separate", () => {
+  const materials = material("N5");
+  const base = { mode: "practice", levels: ["N5"], count: 10 } as const;
+  const kanji = makeLearningDeck({ ...base, subjects: ["Kanji"] }, materials);
+  assert.equal(kanji?.questions.length, 10);
+  assert(kanji?.questions.every(q => q.subject === "Kanji"));
+  const subjects = ["Kanji", "Grammar", "Vocabulary", "Radicals"] as const;
+  const mixed = makeLearningDeck({ ...base, subjects }, [...materials,
+    ...materials.filter(row => row.subject === "Kanji").map(row => ({
+      ...row, subject: "Radicals" as const, item_key: "radical:" + row.item_key,
+    })),
+  ]);
+  assert.equal(mixed?.questions.length, 10);
+  assert.deepEqual(new Set(mixed?.questions.map(q => q.subject)), new Set(subjects));
+  const passages = makeLearningDeck({ ...base, subjects: ["Reading"], count: 4 }, []);
+  assert.equal(passages?.questions.length, 4);
+  assert(passages?.questions.every(q => q.passage && q.format === "choice"));
+});

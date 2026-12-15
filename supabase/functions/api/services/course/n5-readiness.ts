@@ -7,7 +7,7 @@ const meeting = "ミカさんへ\n土曜日、九時に駅で会いましょう�
 
 const workshops = unitChapter("integrated", "Foundations in Practice", "Combine vocabulary, kanji and grammar in original everyday situations.", "travel-mission", [
   { id: "review-vocabulary", title: "Comprehensive vocabulary workshop", goal: "Recall vocabulary in a situation and distinguish near alternatives.", kind: "vocabulary",
-    teach: "Use the surrounding action to choose a word. 借りる is borrow; 買う is buy. 友達 is a person, 図書館 a place, and 切符 a thing you use to travel. Revisit due vocabulary in Smart Learning for spaced practice.",
+    teach: "Use the surrounding action to choose a word. 借りる is borrow; 買う is buy. 友達 is a person, 図書館 a place, and 切符 a thing you use to travel. Open Spaced review in Practice to revisit due vocabulary.",
     examples: [["図書館で本を借ります。", "I borrow a book at the library.", "としょかんでほんをかります"], ["駅で切符を買います。", "I buy a ticket at the station.", "えきできっぷをかいます"], ["友達とコーヒーを飲みます。", "I drink coffee with a friend.", "ともだちとコーヒーをのみます"]],
     recall: ["Which verb fits a library book you will return?", "借りる", ["買う", "飲む", "働く"]],
     apply: ["Write the Japanese word for the ticket bought before boarding.", "切符", "きっぷ"],

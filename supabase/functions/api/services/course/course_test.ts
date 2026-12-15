@@ -45,7 +45,7 @@ Deno.test("writing chapter covers both alphabets, objective practice and differe
     const prompts = new Set(lesson.questions.map(item => item.question.prompt));
     assert(lesson.assessment.every(item => !prompts.has(item.question.prompt)));
   }
-  assert.deepEqual(availability().filter(item => item.available).map(item => item.level), ["N5"]);
+  assert.deepEqual(availability(true).filter(item => item.available).map(item => item.level), ["N5"]);
 });
 
 Deno.test("failed recall inserts remediation, then resumes application with no independent FSRS credit for repair", () => {

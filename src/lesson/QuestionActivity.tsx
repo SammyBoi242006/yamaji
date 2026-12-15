@@ -11,7 +11,6 @@ import { inputModel } from "./AnswerArea";
 import { ActivityInstruction, JapaneseText, LessonPanel, useLessonColors } from "./LessonUI";
 
 const blanks = /[_＿]{2,}|□+/u;
-const japanese = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u;
 const illustrations: Record<ContextIllustration, { symbol: string; label: string }> = {
   flower: { symbol: "🌷", label: "A flower with a stem and leaves" },
   mountain: { symbol: "⛰️", label: "A mountain" },
@@ -107,8 +106,6 @@ export function QuestionActivity({ run, answer, change, blocked, playbackEnabled
   const presentation = questionPresentation(run);
   const input = inputModel(activity.question, presentation);
   const q = activity.question;
-  const needsJapanese = q.responseStyle === "japanese-sentence" || !!q.audioExercise && q.audioExercise.kind === "dictation" ||
-    (q.input === "text" && !/English|Latin letters|type the number/i.test(q.instruction) && (japanese.test(q.prompt) || /Japanese|kana/i.test(q.instruction)));
   if (!input) return <ActivityInstruction label="Lesson activity" title="This response format is unavailable"
     instruction="You can skip this question to continue the lesson." />;
   const AnswerArea = input.View;
@@ -116,7 +113,7 @@ export function QuestionActivity({ run, answer, change, blocked, playbackEnabled
     <QuestionPrompt current={activity} presentation={presentation} lessonKind={run.lessonKind} assessmentPart={run.assessmentPart}
       formal={run.kind !== "lesson"} rate={rate} enabled={playbackEnabled && (!feedback || run.kind === "lesson")}
       onPlayed={feedback ? () => {} : heard} playbackCount={playbackCount} />
-    {!feedback && <AnswerArea question={q} presentation={presentation} japanese={needsJapanese} answer={answer} change={change}
+    {!feedback && <AnswerArea question={q} presentation={presentation} answer={answer} change={change}
       disabled={blocked} onTextFocus={onTextFocus} inputMode={inputMode} chooseInput={run.kind === "lesson" ? chooseInput : undefined} />}
   </>;
 }

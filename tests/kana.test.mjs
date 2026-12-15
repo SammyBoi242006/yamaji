@@ -67,7 +67,7 @@ for (const script of ["Hiragana", "Katakana"]) {
       assert.equal(group.length, 4);
       assert.equal(reviews.length, i ? 2 : 0);
       for (const glyph of group) {
-        assert.deepEqual(queue.filter(t => t.glyph === glyph).map(t => t.skill), ["study", "write", "read", "listen", "recall"]);
+        assert.deepEqual(queue.filter(t => t.glyph === glyph).map(t => t.skill), ["study", "write", "read", "arrange", "listen", "recall"]);
         assert.equal(status(progress.cards[glyph], now), "Learning");
       }
       for (const task of queue) progress = answer(progress, true, now);

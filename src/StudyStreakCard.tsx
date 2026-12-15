@@ -2,13 +2,13 @@ import React, { useEffect, useRef, useState } from "react";
 import { Animated, Easing, ScrollView, StyleSheet, View } from "react-native";
 import Check from "lucide-react-native/icons/check";
 import ChevronRight from "lucide-react-native/icons/chevron-right";
-import Zap from "lucide-react-native/icons/zap";
+import Flame from "lucide-react-native/icons/flame";
 import Svg, { Defs, LinearGradient, Path, Rect, Stop } from "react-native-svg";
 import { JourneySheet } from "./journey/JourneySheet";
 import { LessonAction, useLessonColors } from "./lesson/LessonUI";
 import { streak, studyCalendar, studyWeek, type lessonStreak, type StudyActivity } from "./study";
 import { useReducedMotion } from "./theme/useReducedMotion";
-import { between, dark, Panel, row, T, Tap, useTheme } from "./ui";
+import { dark, Panel, row, T, Tap, useTheme } from "./ui";
 
 const cellSize = 10;
 const step = cellSize + 3;
@@ -24,30 +24,37 @@ export function StudyStreakCard({ history }: { history: readonly StudyActivity[]
   const today = new Date();
   const days = streak(history, today);
 
-  return (
-    <Panel style={{ paddingHorizontal: 14, paddingTop: 0, paddingBottom: 12, gap: 8 }}>
-      <View style={{ gap: 1 }}>
-        <View style={between}>
-          <View style={{ ...row, gap: 5 }}>
-            <Zap size={17} color={c.accent} fill={c.accent} accessible={false} />
-            <T bold size={16}>Streak</T>
-          </View>
-          <Tap label="View streak details" onPress={() => setDetails(true)} style={{ ...row, minHeight: 44, gap: 4 }}>
-            <T size={13} color={c.muted}>View details</T>
-            <ChevronRight size={14} color={c.muted} />
-          </Tap>
-        </View>
-        <View style={{ flexDirection: "row", alignItems: "baseline", gap: 5 }}>
-          <T bold size={31}>{days}</T>
-          <T size={14} color={c.muted}>{days === 1 ? "day" : "days"}</T>
+  const week = studyWeek(history, today);
+  const studied = week.filter(day => day.studied).map(day => day.date.toLocaleDateString("en-US", { weekday: "long" }));
+  return <>
+    <Tap label={`${days} day streak. Studied this week: ${studied.join(", ") || "no days yet"}. View study activity`}
+      onPress={() => setDetails(true)}
+      style={{ ...row, gap: 7, minHeight: 54, paddingVertical: 7, paddingHorizontal: 11, borderRadius: 18, backgroundColor: c.surface }}>
+      <View style={{ ...row, gap: 4 }}>
+        <Flame size={21} color="#E57224" fill="#FFB649"/>
+        <View>
+          <T bold size={15}>{days} {days === 1 ? "day" : "days"}</T>
+          <T size={10} color={c.muted}>Streak</T>
         </View>
       </View>
-      <WeekStrip week={studyWeek(history, today)} />
-      {details && <JourneySheet title="Study activity" eyebrow="Streak" close={() => setDetails(false)} reducedMotion={reducedMotion}>
-        <YearCalendar history={history} />
-      </JourneySheet>}
-    </Panel>
-  );
+      <View style={{ ...row, flex: 1, gap: 3 }}>
+        {week.map(day => <View key={day.date.getTime()} style={{ flex: 1, alignItems: "center" }}>
+          <View style={{ width: "100%", maxWidth: 27, aspectRatio: 1, borderRadius: 15,
+            alignItems: "center", justifyContent: "center", backgroundColor: day.studied ? "#307B49" : c.rail,
+            borderWidth: day.isToday ? 1.5 : 0, borderColor: day.studied ? "#94D567" : c.accent }}>
+            <T size={11} bold={day.studied || day.isToday} color={day.studied ? "#FFFFFF" : day.isToday ? c.accent : c.muted}>
+              {day.date.toLocaleDateString("en-US", { weekday: "narrow" })}
+            </T>
+          </View>
+        </View>)}
+      </View>
+      <ChevronRight size={15} color={c.muted}/>
+    </Tap>
+    {details && <JourneySheet title="Study activity" eyebrow="Streak" close={() => setDetails(false)} reducedMotion={reducedMotion}>
+      <WeekStrip week={week} dates />
+      <YearCalendar history={history} />
+    </JourneySheet>}
+  </>;
 }
 
 function WeekStrip({ week, dates = false }: { week: ReturnType<typeof studyWeek>; dates?: boolean }) {

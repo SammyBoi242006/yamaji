@@ -6,13 +6,14 @@ import type { QuestionPresentation } from "../../supabase/functions/_shared/cour
 import type { KanaInputMode, SmartAnswer, SmartAssignment } from "../../supabase/functions/_shared/smart";
 import { allowsRomaji } from "../../supabase/functions/_shared/kanaInput";
 import { Chips, row, T } from "../ui";
+import { answerHintFor } from "./answerHint";
 import { kanaPreview } from "./japaneseInput";
 import { LessonPanel, useLessonColors } from "./LessonUI";
 
 type Question = SmartAssignment["question"];
 type InputModel = "choice" | "text" | "order" | "matching";
 type InputProps = { question: Question; answer: SmartAnswer; change: (answer: SmartAnswer) => void; disabled: boolean;
-  presentation?: QuestionPresentation; japanese?: boolean; onTextFocus?: (focused: boolean) => void;
+  presentation?: QuestionPresentation; onTextFocus?: (focused: boolean) => void;
   inputMode?: KanaInputMode; chooseInput?: (mode: KanaInputMode) => void };
 
 const singleKana = /^[\u3041-\u3096\u30a1-\u30fa]$/u;
@@ -42,12 +43,13 @@ function Choice({ question, answer, change, disabled }: InputProps) {
 
 const modeLabels = { native: "Keyboard", "romaji-hiragana": "Romaji → ひらがな", "romaji-katakana": "Romaji → カタカナ", "kana-keys": "Kana keys" } as const;
 
-function Typed({ question, answer, change, disabled, japanese, onTextFocus, inputMode = "native", chooseInput }: InputProps) {
+function Typed({ question, answer, change, disabled, onTextFocus, inputMode = "native", chooseInput }: InputProps) {
   const c = useLessonColors();
   const sentence = question.responseStyle === "japanese-sentence";
   const [focused, focus] = useState(false);
   const raw = typeof answer === "string" ? answer : "";
   const keys = inputMode === "kana-keys";
+  const answerHint = answerHintFor(question, inputMode);
   const modes = (Object.keys(modeLabels) as KanaInputMode[]).filter(mode => mode === "kana-keys" ? !!question.kanaKeys?.length : allowsRomaji(question.assistedKana, mode));
   return <View style={{ gap: 7 }}>
     {!!chooseInput && modes.length > 1 && !disabled && <Chips items={modes.map(mode => modeLabels[mode])}
@@ -55,17 +57,18 @@ function Typed({ question, answer, change, disabled, japanese, onTextFocus, inpu
         const mode = modes.find(item => modeLabels[item] === label);
         if (mode) chooseInput(mode);
       }} />}
+    <T bold size={14} color={c.positive}>{answerHint}</T>
     {keys ? <LessonPanel style={{ minHeight: 57 }}>
       <View accessibilityLiveRegion="polite"><T size={22}>{raw || "Choose kana"}</T></View>
       {!disabled && <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
         {question.kanaKeys?.map(glyph => <Option key={glyph} text={glyph} disabled={false} selected={false} press={() => change(raw + glyph)} />)}
         <Option text="Delete" disabled={false} selected={false} press={() => change(Array.from(raw).slice(0, -1).join(""))} />
       </View>}
-    </LessonPanel> : <TextInput accessibilityLabel={japanese || question.kanaKeys ? "Answer in Japanese" : "Answer"} testID="course-answer"
+    </LessonPanel> : <TextInput accessibilityLabel={answerHint} testID="course-answer"
       value={raw} onChangeText={change} autoCapitalize="none" autoCorrect={false}
       editable={!disabled} maxLength={240} multiline={sentence} scrollEnabled
       onFocus={() => { focus(true); onTextFocus?.(true); }} onBlur={() => { focus(false); onTextFocus?.(false); }}
-      placeholder={inputMode !== "native" ? "Type romaji" : japanese ? "日本語で入力" : "Type your answer"} placeholderTextColor={c.muted}
+      placeholder="Type your answer" placeholderTextColor={c.muted}
       style={{ minHeight: sentence ? 115 : 57, maxHeight: 186, backgroundColor: c.surface, borderColor: focused ? c.selection : c.line,
         borderWidth: focused ? 2 : 1, borderRadius: 13, padding: 13, color: c.ink, fontSize: sentence ? 23 : 20,
         textAlignVertical: sentence ? "top" : "center" }} />}

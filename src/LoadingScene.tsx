@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import {
   Animated, Easing, Image, Platform, ScrollView, StyleSheet, View, useWindowDimensions,
 } from "react-native";
+import { StudyBackdrop } from "./theme/StudyBackdrop";
 import { Text } from "./theme/typography";
 import { StatusBar } from "expo-status-bar";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -123,6 +124,7 @@ export function LoadingScreen({ label }: { label: string }) {
   return (
     <SafeAreaView style={styles.shell}>
       <StatusBar style="light" />
+      <StudyBackdrop night library />
       <ScrollView contentContainerStyle={styles.viewport}>
         <LoadingScene label={label} />
       </ScrollView>
@@ -134,7 +136,7 @@ const styles = StyleSheet.create({
   shell: { flex: 1, backgroundColor: c.background },
   viewport: { flexGrow: 1, alignItems: "center", justifyContent: "center", padding: 20 },
   scene: {
-    backgroundColor: c.background, width: "100%", maxWidth: 460, alignSelf: "center",
+    borderRadius: 24, backgroundColor: c.background, width: "100%", maxWidth: 460, alignSelf: "center",
     alignItems: "center", gap: 16, paddingHorizontal: 12, paddingVertical: 22,
   },
   portrait: { alignItems: "center", gap: 10, width: "100%", maxWidth: 250 },

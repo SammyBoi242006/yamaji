@@ -221,7 +221,7 @@ export async function courseController(req: Request, ctx: RequestContext, path: 
   const [, id, root, runId, action, extra] = path.split("/").filter(Boolean);
   const firstStepsPreview = options.firstStepsPreview ?? Deno.env.get("YAMAJI_N5_FIRST_STEPS_PREVIEW") === "true";
   const firstStepsRelease = options.firstStepsRelease ?? releaseEnabled();
-  if (!id && req.method === "GET") return json({ courses: availability(firstStepsPreview && !firstStepsRelease),
+  if (!id && req.method === "GET") return json({ courses: availability(firstStepsPreview || firstStepsRelease),
     firstSteps: firstStepsRelease ? { level: "N5", title: "First Steps", available: true, courseId: firstStepsId } : undefined }, 200, cacheHeaders());
   const preview = options.curriculumPreview ?? (Deno.env.get("YAMAJI_N5_CURRICULUM_PREVIEW") === "true" || Deno.env.get("YAMAJI_N5_WRITING_PREVIEW") === "true");
   const course = id && courseById(id, undefined, id === firstStepsId ? firstStepsPreview || firstStepsRelease : preview);

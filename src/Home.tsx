@@ -1,6 +1,5 @@
 import React from "react";
 import { Image, View, StyleSheet } from "react-native";
-import ArrowUpRight from "lucide-react-native/icons/arrow-up-right";
 import Heart from "lucide-react-native/icons/heart";
 import Layers from "lucide-react-native/icons/layers";
 import LibraryBig from "lucide-react-native/icons/library-big";
@@ -10,9 +9,12 @@ import Puzzle from "lucide-react-native/icons/puzzle";
 import Type from "lucide-react-native/icons/type";
 import ChevronRight from "lucide-react-native/icons/chevron-right";
 import Svg, { Circle, Path } from "react-native-svg";
+import type { Journal } from "./Journal";
+import { levelTotals } from "./levelTotals";
+import { DailyKanji } from "./DailyKanji";
+import { Scout } from "./Valley";
 import { StudyStreakCard } from "./StudyStreakCard";
 import {
-  Button,
   Label,
   T,
   Tap,
@@ -94,7 +96,6 @@ function SubjectTile({
           <T size={12} color={ink}>
             {description}
           </T>
-          {onPress && <ArrowUpRight size={15} color={ink} />}
         </View>}
       </View>
     </>
@@ -103,27 +104,28 @@ function SubjectTile({
 }
 
 const styles = StyleSheet.create({
-  subjectTile: { borderRadius: 13, overflow: "hidden", flexGrow: 1, flexBasis: 0, minHeight: 154, justifyContent: "space-between" },
+  subjectTile: { borderRadius: 21, overflow: "hidden", flexGrow: 1, flexBasis: 0, minHeight: 154, justifyContent: "space-between" },
   kanaRow: { flexDirection: "row", gap: 12 },
 });
 function LevelTrail({
   level,
-  learned,
+  journal, learner,
   open,
 }: {
   level: Level;
-  learned: string[];
+  journal: Journal; learner: string;
   open: (level: Level) => void;
 }) {
   const c = useTheme();
   const stops = levels.map((name) => {
-    const items = entries.filter((entry) => entry.level === name);
-    const count = items.filter((entry) => learned.includes(entry.id)).length;
+    const items = levelTotals(name, journal, learner);
+    const count = items.reduce((sum, item) => sum + item.count, 0);
+    const total = items.reduce((sum, item) => sum + item.total, 0);
     return {
       name,
       count,
-      total: items.length,
-      fraction: items.length ? count / items.length : 0,
+      total,
+      fraction: total ? count / total : 0,
     };
   });
   const current = stops.find((stop) => stop.name === level)!;
@@ -248,7 +250,8 @@ function HomeFooter() {
 }
 
 type Props = {
-  learned: string[];
+  name: string; goal: number; minutes: number; resume?: () => void;
+  journal: Journal; learner: string;
   level: Level;
   history: readonly StudyActivity[];
   study: () => void;
@@ -258,8 +261,9 @@ type Props = {
   radicals: () => void;
 };
 export function Home({
+  name, goal, minutes, resume,
   level,
-  learned,
+  journal, learner,
   history,
   study,
   kana,
@@ -267,6 +271,7 @@ export function Home({
   entry,
   radicals,
 }: Props) {
+  const c = useTheme();
   const kanji = entries.filter((e) => e.subject === "Kanji");
   const today = new Date();
   const daily =
@@ -278,87 +283,46 @@ export function Home({
     ];
   return (
     <View style={{ gap: 24 }}>
-      <View style={{ gap: 14 }}>
-        <LevelTrail
-          level={level}
-          learned={learned}
-          open={(selected) => library(undefined, selected)}
-        />
+      <View style={{ gap: 16 }}>
+        <View style={between}>
+          <View style={{ flex: 1, gap: 5 }}>
+            <T bold size={30} style={{ letterSpacing: -1 }}>Hey, {name.split(" ")[0]}!</T>
+            <T color={c.muted}>{minutes >= goal ? "Daily goal reached!" : "Ready for a little Japanese?"}</T>
+          </View>
+          <Scout size={70}/>
+        </View>
+        <StudyStreakCard history={history} />
+        <View style={{ backgroundColor: "#153D2C", borderRadius: 26, overflow: "hidden" }}>
+          <Image accessible={false} source={require("../assets/yamaji-dusk.png")} style={{ position: "absolute", bottom: 0, width: "100%", aspectRatio: 2 }}/>
+          <View style={{ padding: 20, gap: 10, alignItems: "flex-start", backgroundColor: "#10372766" }}>
+            <Label color="#C4EDAA">JLPT {level}</Label>
+            <T size={25} bold color="#FFFFF4">{resume ? "Your learning path" : "Daily practice"}</T>
+            <Tap onPress={resume ?? study} style={{ ...row, marginTop: 17, paddingHorizontal: 19, minHeight: 48, backgroundColor: "#B8EF76", borderRadius: 16 }}>
+              <T bold color="#183A27">{resume ? "Continue" : "Start practice"}</T><ChevronRight size={17} color="#183A27"/>
+            </Tap>
+          </View>
+        </View>
+        <Tap onPress={study} style={{ backgroundColor: c.surface, padding: 17, borderRadius: 21, gap: 12 }}>
+          <View style={between}>
+            <T bold size={17}>Daily quiz goal</T>
+            <T bold color={c.accent}>{minutes} / {goal} min</T>
+          </View>
+          <View style={{ height: 10, borderRadius: 6, backgroundColor: c.rail }}>
+            <View style={{ height: 10, borderRadius: 6, backgroundColor: "#67B54A", width: `${Math.min(100, minutes * 100 / goal)}%` }}/>
+          </View>
+          <T color={c.muted} size={13}>Choose a practice quiz</T>
+        </Tap>
         <Tap
           onPress={() => entry(daily)}
           label={`Kanji of the day: ${daily.term}, ${daily.reading}, ${daily.meaning}. Open study card`}
-          style={{
-            ...row,
-            minHeight: 84,
-            paddingHorizontal: 16,
-            paddingVertical: 12,
-            borderRadius: 14,
-            backgroundColor: "#284737",
-          }}
         >
-          <View
-            style={{
-              width: 54,
-              height: 54,
-              alignItems: "center",
-              justifyContent: "center",
-              borderRadius: 12,
-              backgroundColor: "#385B46",
-              borderWidth: 1,
-              borderColor: "#718872",
-            }}
-          >
-            <T display size={34} color="#F4EBD3">
-              {daily.term}
-            </T>
-          </View>
-          <View style={{ flex: 1, gap: 3 }}>
-            <Label color="#D9DFCB">KANJI OF THE DAY</Label>
-            <T size={15} bold color="#F4EBD3">
-              {daily.reading} ? {daily.meaning}
-            </T>
-          </View>
-          <ChevronRight size={19} color="#C0CBB5" />
+          <DailyKanji entry={daily} learned={journal.learned.includes(daily.id)} />
         </Tap>
-        <StudyStreakCard history={history} />
-        <View
-          style={{
-            minHeight: 285,
-            borderRadius: 16,
-            backgroundColor: "#F2DCB2",
-            overflow: "hidden",
-            justifyContent: "center",
-          }}
-        >
-          <Image
-            accessible={false}
-            source={require("../assets/mountain-print.jpg")}
-            resizeMode="stretch"
-            style={{
-              width: "135%",
-              height: 145,
-              position: "absolute",
-              right: 0,
-              bottom: 0,
-            }}
-          />
-          <View
-            style={{
-              padding: 20,
-              alignItems: "flex-start",
-              gap: 12,
-              marginBottom: 78,
-            }}
-          >
-            <T display size={36} color="#28382C">
-              Daily practise
-            </T>
-            <T color="#405043" size={15}>
-              A study session shaped by what you know and what’s due for review.
-            </T>
-            <Button title="Start learning" onPress={study} />
-          </View>
-        </View>
+        <LevelTrail
+          level={level}
+          journal={journal} learner={learner}
+          open={(selected) => library(undefined, selected)}
+        />
       </View>
       <View style={{ gap: 10 }}>
         <View style={between}>

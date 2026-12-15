@@ -271,7 +271,70 @@ export const isCorrect = (answer: Session["answers"][number]) =>
   answer.correct ?? (!!answer.choice && answer.choice === answer.question.answer);
 export const score = (s: Session) =>
   s.answers.filter(isCorrect).length;
-export const sessionTitle = (s: Session) => s.activity === "mock" ? "Mock test" : s.activity === "focus" ? "Focused practice" : s.subjects?.join(" + ") || s.mode;
+
+export const xpPerAnswer = 10;
+export const samuraiRanks = [
+  { title: "The Broken Samurai", threshold: 0 },
+  { title: "The Wandering Samurai", threshold: 500 },
+  { title: "The People's Hope", threshold: 1_500 },
+  { title: "The Unyielding Wind", threshold: 3_000 },
+  { title: "The Shadow Samurai", threshold: 5_500 },
+  { title: "The Hero of Tsushima", threshold: 9_000 },
+  { title: "The Avenging Guardian", threshold: 14_000 },
+  { title: "The Phantom Samurai", threshold: 21_000 },
+  { title: "The Demon's Blade", threshold: 31_000 },
+  { title: "The Raging Storm", threshold: 45_000 },
+].map((rank, index) => ({ ...rank, index }));
+
+export function studyRank(history: readonly Session[], learner?: string) {
+  const sessions = history.filter(s => !s.learner || s.learner === learner);
+  const xp = sessions.reduce((total, s) => total + xpPerAnswer * score(s), 0);
+  const next = samuraiRanks.find(rank => rank.threshold > xp);
+  const current = samuraiRanks[(next?.index ?? samuraiRanks.length) - 1];
+  return {
+    current, next, xp, sessions: sessions.length,
+    progress: next ? (xp - current.threshold) / (next.threshold - current.threshold) : 1,
+  };
+}
+
+export type QuizSubject = typeof practiceFilters[number];
+
+export function quizBreakdown(sessions: Session[]) {
+  const empty = () => ({ total: 0, correct: 0, skipped: 0 });
+  const overall = empty();
+  const subjects = practiceFilters.map(subject => ({ subject, ...empty(), sessions: [] as Session[] }));
+  for (const session of sessions) {
+    for (const answer of session.answers) {
+      // Listening reuses passage questions, but is a separate skill in the journal.
+      const kind = session.mode === "Listening" ? "Listening" : answer.question.subject ?? session.mode;
+      const group = subjects.find(row => row.subject === kind);
+      if (group && group.sessions.at(-1) !== session) group.sessions.push(session);
+      for (const counts of group ? [overall, group] : [overall]) {
+        counts.total++;
+        if (isCorrect(answer)) counts.correct++;
+        else if (!answer.choice) counts.skipped++;
+      }
+    }
+  }
+  return { overall, subjects, seconds: sessions.reduce((n, s) => n + s.seconds, 0) };
+}
+
+export function reviewAnswers(session: Session) {
+  return session.answers.map((answer, index) => {
+    const { question, choice } = answer;
+    const prompt = question.audio || question.prompt;
+    const item = { number: index + 1, prompt };
+    if (isCorrect(answer)) return { ...item, right: true as const, correct: choice || question.answer };
+    const text = question.explanation?.trim().replace(/\s+/g, " ") ?? "";
+    const formation = question.type === "grammar" && text.split(" Formation: ")[1];
+    const reason = formation ? "Use the pattern " + formation : text.replace(" is the catalog entry for ", " means ");
+    const explanation = reason.match(/^.*?[.!?。！？](?=\s|$)/u)?.[0] || reason ||
+      (question.audio || session.mode === "Reading" ? `“${prompt}” translates to “${question.answer}”.` :
+        `“${prompt}” means “${question.answer}”.`);
+    return { ...item, right: false as const, choice, correct: question.answer, explanation };
+  });
+}
+export const sessionTitle = (s: Session) => s.activity === "mock" ? "Sample test" : s.activity === "focus" ? "Focused practice" : s.subjects?.join(" + ") || s.mode;
 export const dateKey = (time: number) => new Date(time).toDateString();
 export type StudyActivity = { time: number };
 

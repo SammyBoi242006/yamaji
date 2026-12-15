@@ -9,6 +9,7 @@ import { authRedirect, socialSignIn } from "../api";
 import { supabase, supabaseReady } from "./supabase";
 import { Tap } from "../ui";
 import { AuthWordmark, authColors, authStyles } from "./AuthLayout";
+import { Scout } from "../Valley";
 import { LoadingSpinner } from "../LoadingSpinner";
 
 type Mode = "login" | "signup";
@@ -124,10 +125,22 @@ export function AccountScreen({ linkError, clearLinkError, onBack }: {
       </View>
 
       <View style={styles.heading}>
+        <Scout size={76}/>
         <Text accessibilityRole="header" style={styles.title}>{signup ? "Create your account" : "Log in to Yamaji"}</Text>
         <Text style={styles.subtitle}>{signup ? "Start your Japanese study journey." : "Pick up where you left off."}</Text>
       </View>
 
+      <View style={styles.switcher}>
+        {(["login", "signup"] as const).map(option => (
+          <Tap key={option} selected={mode === option} disabled={!!busy}
+            onPress={() => { if (option !== mode) switchMode(option); }}
+            style={[styles.tab, mode === option && { backgroundColor: authColors.surface }]}>
+            <Text style={[styles.label, { color: mode === option ? authColors.accent : authColors.muted }]}>
+              {option === "login" ? "Log in" : "Sign up"}
+            </Text>
+          </Tap>
+        ))}
+      </View>
       {busy && <LoadingSpinner color={authColors.accent} label={busy === "email" ? (signup ? "Signing up…" : "Logging in…") : busy === "google" ? "Opening Google…" : "Opening Apple…"} />}
 
       <View style={styles.providers}>
@@ -175,7 +188,7 @@ export function AccountScreen({ linkError, clearLinkError, onBack }: {
             autoCapitalize="none"
             autoCorrect={false}
             autoComplete="email"
-            keyboardAppearance="dark"
+            keyboardAppearance="light"
             keyboardType="email-address"
             returnKeyType="next"
             submitBehavior="submit"
@@ -202,7 +215,7 @@ export function AccountScreen({ linkError, clearLinkError, onBack }: {
               autoCapitalize="none"
               autoCorrect={false}
               autoComplete={signup ? "new-password" : "current-password"}
-              keyboardAppearance="dark"
+              keyboardAppearance="light"
               returnKeyType="done"
               onSubmitEditing={() => void submit("email")}
             />
@@ -216,9 +229,6 @@ export function AccountScreen({ linkError, clearLinkError, onBack }: {
         </Tap>
       </View>
 
-      <Tap disabled={!!busy} onPress={() => switchMode(signup ? "login" : "signup")} style={styles.link}>
-        <Text style={styles.subtitle}>{signup ? "Already have an account? " : "New to Yamaji? "}<Text style={styles.linkText}>{signup ? "Log in" : "Sign up"}</Text></Text>
-      </Tap>
     </View>
   );
 }
@@ -239,7 +249,9 @@ function ProviderIcon({ provider }: { provider: "google" | "apple" }) {
 }
 
 const styles = StyleSheet.create({
-  content: { paddingHorizontal: 28, paddingVertical: 24, gap: 20 },
+  switcher: { flexDirection: "row", backgroundColor: "#DCEED8", borderRadius: 18, padding: 4 },
+  tab: { flex: 1, borderRadius: 15, alignItems: "center", justifyContent: "center", minHeight: 44 },
+  content: { paddingHorizontal: 24, paddingVertical: 24, gap: 15 },
   navigation: { minHeight: 44, justifyContent: "center" },
   back: {
     position: "absolute", left: 0, top: 0, zIndex: 1, width: 44, height: 44,
@@ -262,7 +274,7 @@ const styles = StyleSheet.create({
   form: { gap: 13 },
   field: { gap: 6 },
   label: { color: authColors.text, fontSize: 14, fontWeight: "700" },
-  fieldSurface: { borderWidth: 1, borderColor: authColors.border, borderRadius: 12, backgroundColor: authColors.surface },
+  fieldSurface: { borderWidth: 1, borderColor: authColors.border, borderRadius: 17, backgroundColor: authColors.surface },
   focused: { borderColor: authColors.accent },
   input: { minHeight: 52, paddingHorizontal: 14, paddingVertical: 12, fontSize: 16, color: authColors.text },
   password: { flexDirection: "row", alignItems: "center" },
@@ -271,6 +283,6 @@ const styles = StyleSheet.create({
   link: { minHeight: 44, paddingVertical: 8, justifyContent: "center", alignItems: "center" },
   linkText: { color: authColors.accent, fontSize: 15, fontWeight: "700", textDecorationLine: "underline" },
   message: { padding: 12, borderRadius: 10, fontSize: 14, lineHeight: 20 },
-  error: { color: authColors.accent, backgroundColor: "#34232D" },
+  error: { color: "#972D19", backgroundColor: "#FFE8E1" },
   notice: { color: authColors.text, backgroundColor: authColors.surface },
 });

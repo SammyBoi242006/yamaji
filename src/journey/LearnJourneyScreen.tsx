@@ -6,7 +6,8 @@ import ArrowUp from "lucide-react-native/icons/arrow-up";
 import BookOpen from "lucide-react-native/icons/book-open";
 import ChevronDown from "lucide-react-native/icons/chevron-down";
 import ChevronLeft from "lucide-react-native/icons/chevron-left";
-import Flame from "lucide-react-native/icons/flame";
+import type { Journal } from "../Journal";
+import { LevelProgress } from "./LevelProgress";
 import SlidersHorizontal from "lucide-react-native/icons/sliders-horizontal";
 import type { CourseAvailability, CourseProgress, CourseReference, CourseRoadmap, CourseRun, LessonBlock } from "../../supabase/functions/_shared/course";
 import { apiRequest } from "../api";
@@ -21,23 +22,22 @@ import { LoadingSpinner } from "../LoadingSpinner";
 import { useReducedMotion } from "../theme/useReducedMotion";
 
 type Launch = (course: string, target: string, resume?: string, timed?: boolean) => void;
-type Sheet = { kind: "levels" | "courses" | "sections" | "units" | "guide" | "preferences" } | { kind: "node"; node: Node };
+type Sheet = { kind: "levels" | "sections" | "units" | "guide" | "preferences" } | { kind: "node"; node: Node };
 
-export function LearnJourneyScreen({ level, token, learner, open, review, streak, brand, profile, visible }: {
+export function LearnJourneyScreen({ level, token, learner, open, review, journal, visible }: {
   level: Level; token: string; learner: string; open: Launch; review: (level: Level) => void;
-  streak: number; brand: React.ReactNode; profile: React.ReactNode; visible: boolean;
+  journal: Journal; visible: boolean;
 }) {
   const c = useJourneyColors();
-  const [selected, select] = useState<Level>("N5");
-  const [classicN5, setClassicN5] = useState(false);
+  const [selected, select] = useState<Level>(level);
+  const [expanded, expand] = useState(false);
   const [sheet, setSheet] = useState<Sheet>();
   const reducedMotion = useReducedMotion();
   const catalogue = useQuery({ queryKey: ["courses"], queryFn: ({ signal }) =>
     cachedContent<{ courses: CourseAvailability[]; firstSteps?: CourseAvailability }>("/courses", signal) });
-  const firstSteps = catalogue.data?.value.firstSteps;
-  const classic = catalogue.data?.value.courses.find(item => item.level === selected);
-  const edition = selected === "N5" && !classicN5 && firstSteps ? firstSteps : classic;
-  const courseId = selected === "N5" && edition?.available ? edition.courseId : undefined;
+  const firstSteps = catalogue.data?.value.firstSteps ??
+    catalogue.data?.value.courses.find(item => item.courseId === "japanese-foundations-first-steps");
+  const courseId = selected === "N5" && firstSteps?.available ? firstSteps.courseId : undefined;
   const metadata = useQuery({ queryKey: ["course-roadmap", courseId], enabled: !!courseId,
     queryFn: ({ signal }) => cachedContent<CourseRoadmap>('/courses/' + courseId, signal) });
   const progress = useQuery({ queryKey: progressKey(learner, courseId ?? ""), enabled: !!learner && !!courseId && !!token, staleTime: 0, retry: 1,
@@ -58,11 +58,11 @@ export function LearnJourneyScreen({ level, token, learner, open, review, streak
   const close = () => setSheet(undefined);
   return <View style={{ flex: 1, width: "100%", maxWidth: 620, alignSelf: "center", paddingHorizontal: 16 }}>
     <View style={{ ...between, paddingVertical: 6, flexWrap: "wrap", columnGap: 8, rowGap: 0, minHeight: 55 }}>
-      <View style={{ flexShrink: 1 }}>{brand}</View>
+      <Tap label={expanded ? "Collapse progress" : "Expand progress"} onPress={() => expand(!expanded)} style={{ ...row, minHeight: 44 }}>
+        <T bold size={21}>Progress</T>
+        <ChevronDown size={18} color={c.ink} style={{ transform: [{ rotate: expanded ? "180deg" : "0deg" }] }}/>
+      </Tap>
       <View style={{ ...row, gap: 7 }}>
-        <View accessible accessibilityLabel={streak + " day streak"} style={{ ...row, gap: 4, paddingHorizontal: 3 }}>
-          <Flame size={17} color={c.accent} /><T bold size={14}>{streak}</T>
-        </View>
         <Tap label={"Choose JLPT level, " + selected + " selected"} onPress={() => setSheet({ kind: "levels" })}
           style={{ ...row, gap: 5, borderWidth: 1, borderColor: c.line, borderRadius: 10, minHeight: 44, paddingHorizontal: 10 }}>
           <T bold size={14}>{selected}</T><ChevronDown size={14} color={c.ink} />
@@ -71,13 +71,9 @@ export function LearnJourneyScreen({ level, token, learner, open, review, streak
           style={{ minWidth: 44, minHeight: 44, alignItems: "center", justifyContent: "center" }}>
           <SlidersHorizontal size={18} color={c.ink} />
         </Tap>}
-        {profile}
       </View>
     </View>
-    {selected === "N5" && firstSteps?.available && !!classic?.available && <Tap label={"Choose N5 course, " + edition?.title}
-      onPress={() => setSheet({ kind: "courses" })} style={{ ...row, gap: 6, minHeight: 44 }}>
-      <T bold>{edition?.title}</T><ChevronDown size={16} color={c.muted} />
-    </Tap>}
+    {expanded && <ScrollView style={{ maxHeight: "46%", flexGrow: 0 }}><LevelProgress learner={learner} journal={journal} level={selected}/></ScrollView>}
     {course ? <Journey key={course.id + "." + course.version} course={course} progress={progress.data} saved={saved.data ?? undefined}
       syncing={progress.isPending} syncError={!!progress.error} cached={!!metadata.data?.cached} retry={() => { void metadata.refetch(); void progress.refetch(); }}
       open={open} review={review} reducedMotion={reducedMotion} sheet={sheet} show={setSheet} close={close} />
@@ -86,21 +82,19 @@ export function LearnJourneyScreen({ level, token, learner, open, review, streak
         : <View style={{ paddingVertical: 24, gap: 12 }}>
         <T bold size={23}>{selected !== "N5" ? selected + " course is coming soon"
           : catalogue.error || metadata.error ? "Course outline unavailable"
-          : "N5 course unavailable"}</T>
-        {selected !== "N5" && <><T color={c.muted}>Your {level} study preferences still apply in Practice and Smart Learning.</T>
-          <JourneyAction title="Explore N5" onPress={() => select("N5")} /></>}
+          : "First Steps is currently unavailable"}</T>
+        {selected !== "N5" && <><T color={c.muted}>You can build a {selected} quiz in Practice.</T>
+          <JourneyAction title={"Practise " + selected} onPress={() => review(selected)} />
+          <JourneyAction secondary title="Explore N5" onPress={() => select("N5")} /></>}
+        {selected === "N5" && !courseId && <JourneyAction title="Practise N5" onPress={() => review("N5")} />}
         {selected === "N5" && (catalogue.error || metadata.error || (catalogue.data && !courseId)) &&
           <JourneyAction title="Retry" onPress={() => { void catalogue.refetch(); if (courseId) void metadata.refetch(); }} />}
       </View>}
     {sheet?.kind === "levels" && <JourneySheet title="JLPT courses" eyebrow="Yamaji" close={close} reducedMotion={reducedMotion}>
       {(["N5", "N4", "N3", "N2", "N1"] as const).map(item => <Tap key={item} selected={selected === item}
         onPress={() => { select(item); close(); }} style={{ ...between, minHeight: 48, paddingHorizontal: 11, backgroundColor: selected === item ? c.panel : c.rail, borderRadius: 9 }}>
-        <T bold>{item}</T><T color={c.muted}>{item === "N5" ? "Structured course" : "Coming soon"}</T>
+        <T bold>{item}</T><T color={c.muted}>{item === "N5" ? "First Steps" : "Coming soon"}</T>
       </Tap>)}
-    </JourneySheet>}
-    {sheet?.kind === "courses" && <JourneySheet title="Choose an N5 course" eyebrow="Learn" close={close} reducedMotion={reducedMotion}>
-      <JourneyAction title="First Steps" secondary={classicN5} onPress={() => { setClassicN5(false); close(); }} />
-      <JourneyAction title="Japanese Foundations" secondary={!classicN5} onPress={() => { setClassicN5(true); close(); }} />
     </JourneySheet>}
     {sheet?.kind === "preferences" && course && <LearnPreferencesSheet course={course.id} learner={learner} token={token} close={close} reducedMotion={reducedMotion} />}
   </View>;
@@ -125,7 +119,6 @@ function Journey({ course, progress, saved, syncing, syncError, cached, retry, o
   const section = sections[(browsing?.section ?? sections.find(item => item.units.includes(targetUnit ?? units[0]))?.number ?? 1) - 1];
   const unit = browsing ? section.units.find(item => item.id === browsing.unitId) ?? section.units[0] : targetUnit ?? section.units[0];
   const index = unit ? units.indexOf(unit) : -1;
-  const later = index >= 0 ? units[index + 1] : undefined;
   const earlier = index > 0 ? units[index - 1] : undefined;
   const states = useMemo(() => unit?.nodes.map(node => nodeState(node, unit, course, progress)) ?? [], [unit, course, progress]);
   const completed = states.filter(state => state.done).length;
@@ -195,30 +188,23 @@ function Journey({ course, progress, saved, syncing, syncError, cached, retry, o
   const previewUnit = preview && units.find(item => item.nodes.includes(preview) || item.challenge === preview);
   const nextState = recommended && targetUnit ? nodeState(recommended, targetUnit, course, progress) : undefined;
   return <>
-    <View style={{ paddingHorizontal: 14, paddingVertical: 12, borderRadius: 16, backgroundColor: c.panel, gap: 5 }}>
-      <Tap label={"Choose section, Section " + section.number + ", " + section.title} onPress={() => show({ kind: "sections" })}
-        style={{ ...between, minHeight: 44 }}>
-        <View style={{ flex: 1, gap: 3 }}>
-          <T size={13} color={c.muted}>SECTION {section.number} · {section.japanese}</T>
-          <T bold size={24}>{section.title}</T>
-        </View>
-        <ChevronDown size={18} color={c.ink} />
-      </Tap>
-      {unit && course.playablePreview && section.units.length > 1 ? <Tap label={"Choose unit, Unit " + unit.number + ", " + unit.title}
-        style={{ ...between, minHeight: 44 }} onPress={() => show({ kind: "units" })}>
-        <T size={15} style={{ flex: 1 }}>{'Unit ' + unit.number + ' · ' + unit.title}</T>
-        <ChevronDown size={14} color={c.muted} />
-      </Tap> : <T size={15}>{unit ? 'Unit ' + unit.number + ' · ' + unit.title : "Section preview"}</T>}
-      {unit && <>
-        {progress && trackPreview && <UnitProgress key={unit.id} value={completed / unit.nodes.length} reducedMotion={reducedMotion} />}
-        <View style={{ ...between, flexWrap: "wrap" }}>
-          {!loadingProgress && <T size={13} color={c.muted} style={{ flexShrink: 1 }}>{!trackPreview ? "Development preview"
-            : progress ? completed + " of " + unit.nodes.length + " steps complete" : "Progress unavailable"}</T>}
-          <Tap label={"Unit guide for " + unit.title} onPress={() => show({ kind: "guide" })}
-            style={{ ...row, minHeight: 44, gap: 6 }}><BookOpen size={17} color={c.ink} /><T size={13} bold>Unit guide</T></Tap>
-        </View>
-        {loadingProgress && <LoadingSpinner label="Loading progress…" />}
-      </>}
+    <View style={{ ...row, backgroundColor: "#17422C", paddingHorizontal: 16, paddingVertical: 10, borderRadius: 21 }}>
+      <View style={{ flex: 1 }}>
+        <Tap label="Choose section" onPress={() => show({ kind: "sections" })} style={{ ...row, minHeight: 40 }}>
+          <T bold color="#FAFFE9" size={17} style={{ flexShrink: 1 }}>{section.number} · {section.title}</T>
+          <ChevronDown size={17} color="#D9FBC0"/>
+        </Tap>
+        {unit && <Tap disabled={!course.playablePreview || section.units.length <= 1} onPress={() => show({ kind: "units" })}
+          style={{ ...row, minHeight: 38 }}>
+          <T color="#EBFBE4" size={13} style={{ flexShrink: 1 }}>Unit {unit.number} · {unit.title}</T>
+          {course.playablePreview && section.units.length > 1 && <ChevronDown size={14} color="#D9FBC0"/>}
+        </Tap>}
+        {unit && progress && trackPreview && <UnitProgress key={unit.id} value={completed / unit.nodes.length} reducedMotion={reducedMotion} />}
+      </View>
+      {unit && <Tap label={"Unit guide for " + unit.title} onPress={() => show({ kind: "guide" })}
+        style={{ alignItems: "center", paddingLeft: 14, borderLeftWidth: 1, borderColor: "#78A07B", gap: 5 }}>
+        <BookOpen size={24} color="#F0FFE4"/><T bold size={12} color="#E7FFD1">{completed}/{unit.nodes.length}</T>
+      </Tap>}
     </View>
     {(syncError || cached) && <Tap onPress={retry} style={{ minHeight: 44, justifyContent: "center", paddingHorizontal: 8 }}>
       <T color={c.accent} size={13}> {progress ? "Progress may be out of date." : "Showing the course outline."} Retry sync</T>
@@ -226,7 +212,7 @@ function Journey({ course, progress, saved, syncing, syncError, cached, retry, o
     {completion && <Tap onPress={() => chooseUnit(completion)} label={completion.title + " complete. Revisit unit."} style={{ ...row, minHeight: 44, paddingHorizontal: 8 }}>
       <MilestoneMark /><T size={13} bold style={{ flex: 1 }}>{completion.title} complete</T>
     </Tap>}
-    {target && (browsing || !!targetUnit || !!active) && <Tap onPress={targetUnit ? returnToCurrent : () => launch(target)}
+    {target && browsing && <Tap onPress={targetUnit ? returnToCurrent : () => launch(target)}
       style={{ ...row, minHeight: 44, alignSelf: "flex-end", paddingHorizontal: 9, gap: 5 }}>
       <ArrowUp size={14} color={c.accent} /><T size={13} bold color={c.accent}>{targetUnit ? "Return to current lesson" : "Resume saved activity"}</T>
     </Tap>}
@@ -238,27 +224,8 @@ function Journey({ course, progress, saved, syncing, syncError, cached, retry, o
         <UnitPathSegment unit={unit} states={states} current={target && trackPreview ? target : undefined}
           fraction={fraction} position={position} open={showNode} />
         <View style={{ gap: 12 }}>
-          {recommended && nextState?.eligible && (!active || active.target === recommended.id) && (unit === targetUnit) &&
-            <View style={{ borderRadius: 16, borderWidth: 1, borderColor: c.line, backgroundColor: c.panel, padding: 14, gap: 8 }}>
-              <T size={13} color={c.muted}>{active ? "SAVED ACTIVITY" : progress?.recommendation ? "Recommended for you" : "YOUR NEXT STEP"}</T>
-              <T bold size={23}>{recommended.title}</T>
-              <T>{recommended.outcome}</T>
-              {progress?.recommendation && <T size={13} color={c.muted}>{progress.recommendation.message}</T>}
-              <View style={{ ...between, flexWrap: "wrap" }}>
-                {recommended.lesson && <T size={13} color={c.muted}>{recommended.lesson.minutes} min</T>}
-                <T size={13} color={c.muted}>{nodeKinds[recommended.kind]}</T>
-              </View>
-              <JourneyAction title={active ? "Resume activity" : nextState.status === "reinforce" ? "Retry lesson" : recommended.lesson ? "Start lesson" : "Start assessment"}
-                onPress={() => launch(recommended.id)} />
-              {!active && recommended.practiceMinutes && <JourneyAction secondary title={'Timed assessment · ' + recommended.practiceMinutes + ' min'} onPress={() => launch(recommended.id, true)} />}
-            </View>}
           {unit.challenge && (!progress?.chapters.includes(unit.chapter.id) || active?.target === unit.challenge.id) &&
             <JourneyAction secondary title="Chapter challenge" onPress={() => showNode(unit.challenge!)} />}
-          {(completed === unit.nodes.length || later) && <View style={{ gap: 9, borderTopWidth: 1, borderColor: c.line, paddingVertical: 13 }}>
-            <View style={row}><MilestoneMark /><T bold size={17} style={{ flex: 1 }}>{completed === unit.nodes.length ? "Unit complete" : "Beyond this unit"}</T></View>
-            {completed === unit.nodes.length && <T color={c.muted}>{progress?.finalPassed && !later ? "The final assessment is recorded. Revisit any lesson to review." : "All steps in this unit are recorded."}</T>}
-            {later && <JourneyAction secondary title={'Next unit · ' + later.title} onPress={() => chooseUnit(later)} />}
-          </View>}
           {earlier && <Tap onPress={() => chooseUnit(earlier)} style={{ ...row, minHeight: 44 }}>
             <ChevronLeft size={18} color={c.muted} /><T color={c.muted}>Previous unit</T>
           </Tap>}
@@ -268,6 +235,9 @@ function Journey({ course, progress, saved, syncing, syncError, cached, retry, o
         <T bold size={22}>In development</T><T>{section.outcome}</T><T color={c.muted}>This section has no lessons in this edition.</T>
       </View>}
     </ScrollView>
+    {loadingProgress ? <LoadingSpinner label="Loading progress…" /> : target && (active || nextState?.eligible) ?
+      <View style={{ paddingVertical: 6 }}><JourneyAction title="Continue" onPress={() => launch(target)} /></View>
+      : null}
     {sheet?.kind === "sections" && <SectionSelector sections={sections} current={section} course={course} progress={progress}
       close={close} reducedMotion={reducedMotion} choose={choose} />}
     {sheet?.kind === "units" && <JourneySheet title="Choose a unit" eyebrow={section.title} close={close} reducedMotion={reducedMotion}>

@@ -11,9 +11,9 @@ import type { Progress, Skill } from "./kana";
 import { between, row, T, Tap } from "./ui";
 
 export const Playback = createContext<{ auto: boolean; speed?: number }>({ auto: false });
-const labels = { study: "Explore", write: "Writing", read: "Recognition", find: "Matching",
+const labels = { arrange: "Arrange", study: "Explore", write: "Writing", read: "Recognition", find: "Matching",
   listen: "Listening", recall: "Recall", dictation: "Dictation" };
-const seals = { study: "学", write: "書", read: "読", find: "選", listen: "聴", recall: "思", dictation: "音" };
+const seals = { arrange: "組", study: "学", write: "書", read: "読", find: "選", listen: "聴", recall: "思", dictation: "音" };
 
 export function Instruction({ skill, children }: { skill: Skill; children: React.ReactNode }) {
   const c = useLessonColors();

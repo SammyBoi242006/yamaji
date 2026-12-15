@@ -1,25 +1,28 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
+import { DailyKanji } from "./DailyKanji";
 import { StrokeDiagram } from "./StrokeDiagram";
 import { LoadingScene } from "./LoadingScene";
 import { LoadingSpinner } from "./LoadingSpinner";
 import { apiRequest } from "./api";
-import { AppState, Modal, View } from "react-native";
+import { AppState, Modal, ScrollView, View, useWindowDimensions } from "react-native";
 import { TextInput } from "./theme/typography";
-import Slider from "@react-native-community/slider";
 import * as Speech from "expo-speech";
 import { japaneseVoice, speechRates } from "./Pronunciation";
-import BookOpen from "lucide-react-native/icons/book-open";
-import Headphones from "lucide-react-native/icons/headphones";
+import Timer from "lucide-react-native/icons/timer";
+import X from "lucide-react-native/icons/x";
+import { LessonAction, useLessonColors } from "./lesson/LessonUI";
+import { formatClock, presentPrompt, secondsUntil } from "./quizPresentation";
+import { Waves } from "./CharacterFrame";
 import Volume2 from "lucide-react-native/icons/volume-2";
 import { exerciseLabels, mockMinutes, mockSections, type GradedAnswer, type LearningAnswer, type LearningDeck, type LearningQuestion, type LearningRequest } from "../supabase/functions/_shared/learning";
-import { reviewKey, type ReviewCards } from "./learningProgress";
+import Check from "lucide-react-native/icons/check";
 import {
   T,
+  dark,
   Tap,
   Label,
   Panel,
   Button,
-  Chips,
   Meter,
   between,
   row,
@@ -27,18 +30,10 @@ import {
 } from "./ui";
 import {
   Entry,
-  Question,
-  Level,
   Session,
-  PracticeSkill,
-  PracticeSubject,
-  levels,
-  practiceSubjects,
-  score,
-  isCorrect,
-  sessionTitle,
+  reviewAnswers,
 } from "./study";
-export function AudioButton({ text, speed }: { text: string; speed: number }) {
+export function AudioButton({ text, speed, title = "Play Japanese" }: { text: string; speed: number; title?: string }) {
   const c = useTheme();
   const [message, setMessage] = useState("");
   const alive = useRef(true);
@@ -55,7 +50,7 @@ export function AudioButton({ text, speed }: { text: string; speed: number }) {
       if (!alive.current) return;
       if (!voice) {
         setMessage(
-          "A Japanese voice is unavailable on this device. Transcript Â· " +
+          "A Japanese voice is unavailable on this device. Transcript · " +
             text,
         );
         return;
@@ -69,12 +64,12 @@ export function AudioButton({ text, speed }: { text: string; speed: number }) {
         rate: speechRates[speed],
         onError: () => {
           if (alive.current)
-            setMessage("Playback unavailable. Transcript Â· " + text);
+            setMessage("Playback unavailable. Transcript · " + text);
         },
       });
     } catch {
       if (alive.current)
-        setMessage("Playback unavailable. Transcript Â· " + text);
+        setMessage("Playback unavailable. Transcript · " + text);
     }
   }
   return (
@@ -82,7 +77,7 @@ export function AudioButton({ text, speed }: { text: string; speed: number }) {
       <Tap onPress={play} style={{ ...row, minHeight: 44 }}>
         <Volume2 color={c.accent} size={20} />
         <T color={c.accent} bold>
-          Play Japanese
+          {title}
         </T>
       </Tap>
       {!!message && <T size={13}>{message}</T>}
@@ -103,264 +98,28 @@ export function EntryDetail({
   readings: boolean;
 }) {
   const c = useTheme();
-  return (
-    <Panel>
-      <Label>
-        {entry.level} Â· {entry.subject.toUpperCase()}
-      </Label>
-      <T display size={54}>
-        {entry.term}
-      </T>
-      {entry.subject === "Kanji" && <StrokeDiagram key={entry.term} character={entry.term} readings={readings} />}
-      {entry.subject !== "Kanji" && readings && <T color={c.muted}>{entry.reading}</T>}
-      {entry.subject !== "Kanji" && <T display size={27}>{entry.meaning}</T>}
-      {!!entry.example && <>
-        <View style={{ height: 1, backgroundColor: c.line }} />
-        <Label>IN A SENTENCE</Label>
-        <T size={21}>{entry.example}</T>
-        {!!entry.translation && <T color={c.muted}>{entry.translation}</T>}
-        <AudioButton speed={speed} text={entry.example} />
-      </>}
-      <Button
-        title={learned ? "Mark as learning" : "Mark as learned"}
-        onPress={toggle}
-      />
-    </Panel>
-  );
-}
-export function Practice({
-  level,
-  start,
-  openSkill,
-  learningActions,
-}: {
-  level: Level;
-  start: (
-    subjects: PracticeSubject[],
-    levels: Level[],
-    count: number,
-    seconds: number,
-  ) => void;
-  openSkill: (skill: PracticeSkill) => void;
-  learningActions: React.ReactNode;
-}) {
-  const [selectedLevels, setSelectedLevels] = useState<Level[]>([level]);
-  const [selectedSubjects, setSelectedSubjects] = useState<PracticeSubject[]>(["Kanji"]);
-  const [count, setCount] = useState(10);
-  const [countInput, setCountInput] = useState("10");
-  const [seconds, setSeconds] = useState("20s");
-  const validCount =
-    /^\d+$/.test(countInput) &&
-    Number(countInput) >= 5 &&
-    Number(countInput) <= 100;
-  const c = useTheme();
-  const toggleLevel = (target: Level) => {
-    setSelectedLevels((current) =>
-      current.includes(target)
-        ? current.length === 1
-          ? current
-          : current.filter((item) => item !== target)
-        : levels.filter((item) => current.includes(item) || item === target),
-    );
-  };
-  return (
-    <View style={{ gap: 18 }}>
-      <View style={{ ...row, flexWrap: "wrap" }}>
-        {(["Reading", "Listening"] as const).map(skill => {
-          const Icon = skill === "Reading" ? BookOpen : Headphones;
-          return (
-            <Tap key={skill} onPress={() => openSkill(skill)} style={{ ...row, flex: 1, minWidth: 140, minHeight: 48, padding: 10, backgroundColor: c.surface, borderRadius: 10, borderWidth: 1, borderColor: c.line }}>
-              <Icon size={17} color={c.accent} />
-              <T bold style={{ flex: 1 }}>{skill} practice</T>
-            </Tap>
-          );
-        })}
+  const [before, ...after] = entry.example.split(entry.term);
+  return <View style={{ gap: 14 }}>
+    <View style={{ borderRadius: 23, backgroundColor: c.surface, overflow: "hidden" }}>
+      <DailyKanji entry={entry} learned={learned} expanded readings={readings}/>
+      <View style={{ paddingHorizontal: 17, paddingVertical: 4 }}>
+        <AudioButton title="Hear the reading" text={entry.reading} speed={speed}/>
       </View>
-      {learningActions}
-      <Panel>
-        <View style={{ gap: 4 }}>
-          <Label>KNOWLEDGE PRACTICE</Label>
-          <T display size={25}>
-            What will you study?
-          </T>
-          <T size={13} color={c.muted}>Choose one or more subjects.</T>
-        </View>
-        <View style={{ ...row, flexWrap: "wrap" }}>
-          {practiceSubjects.map((item) => {
-            const active = selectedSubjects.includes(item);
-            return (
-              <Tap
-                key={item}
-                selected={active}
-                onPress={() => setSelectedSubjects(current => practiceSubjects.filter(subject =>
-                  subject === item ? !current.includes(item) : current.includes(subject),
-                ))}
-                style={{
-                  flexGrow: 1,
-                  minWidth: 92,
-                  minHeight: 48,
-                  justifyContent: "center",
-                  alignItems: "center",
-                  paddingHorizontal: 12,
-                  backgroundColor: active ? c.green : c.bg,
-                  borderRadius: 10,
-                  borderWidth: 1,
-                  borderColor: active ? c.green : c.line,
-                }}
-              >
-                <T bold color={active ? "#F4EBD3" : c.ink}>
-                  {item}
-                </T>
-              </Tap>
-            );
-          })}
-        </View>
-      </Panel>
-      <Panel>
-        <View style={{ gap: 4 }}>
-          <Label>JLPT LEVELS</Label>
-          <T size={13} color={c.muted}>
-            Choose one or more levels.
-          </T>
-        </View>
-        <View style={{ ...row, flexWrap: "wrap" }}>
-          {levels.map((item) => {
-            const active = selectedLevels.includes(item);
-            return (
-              <Tap
-                key={item}
-                selected={active}
-                onPress={() => toggleLevel(item)}
-                style={{
-                  minWidth: 52,
-                  minHeight: 44,
-                  justifyContent: "center",
-                  alignItems: "center",
-                  backgroundColor: active ? c.wash : c.bg,
-                  borderRadius: 9,
-                  borderWidth: 1,
-                  borderColor: active ? c.accent : c.line,
-                }}
-              >
-                <T bold color={active ? c.accent : c.muted}>
-                  {item}
-                </T>
-              </Tap>
-            );
-          })}
-        </View>
-      </Panel>
-      <Panel>
-        <Label>SESSION SETTINGS</Label>
-        <View style={{ gap: 4 }}>
-          <View style={{ ...between }}>
-            <T bold>Number of questions</T>
-            <TextInput
-              accessibilityLabel="Enter number of questions, from 5 to 100"
-              keyboardType="number-pad"
-              value={countInput}
-              onChangeText={(value) => {
-                const digits = value.replace(/\D/g, "");
-                setCountInput(digits);
-                const next = Number(digits);
-                if (digits && next >= 5 && next <= 100) setCount(next);
-              }}
-              onBlur={() => {
-                const next = Math.min(
-                  100,
-                  Math.max(5, Number(countInput) || 5),
-                );
-                setCount(next);
-                setCountInput(String(next));
-              }}
-              selectTextOnFocus
-              style={{
-                minWidth: 62,
-                paddingHorizontal: 9,
-                paddingVertical: 5,
-                borderWidth: 1,
-                borderColor: validCount ? c.line : c.accent,
-                borderRadius: 8,
-                color: c.ink,
-                backgroundColor: c.bg,
-                textAlign: "center",
-                fontSize: 18,
-                fontWeight: "700",
-              }}
-            />
-          </View>
-          <Slider
-            accessibilityLabel="Number of questions"
-            minimumValue={5}
-            maximumValue={100}
-            step={1}
-            value={count}
-            onValueChange={(value) => {
-              const next = Math.round(value);
-              setCount(next);
-              setCountInput(String(next));
-            }}
-            minimumTrackTintColor={c.accent}
-            maximumTrackTintColor={c.line}
-            thumbTintColor={c.green}
-            style={{ width: "100%", height: 36 }}
-          />
-          <View style={between}>
-            <T size={12} color={c.muted}>
-              5 questions
-            </T>
-            <T size={12} color={c.muted}>
-              100 questions
-            </T>
-          </View>
-          {!validCount && (
-            <T size={12} color={c.accent}>
-              Enter a number from 5 to 100.
-            </T>
-          )}
-        </View>
-        <View style={{ gap: 8 }}>
-          <T bold>Time per question</T>
-          <Chips
-            items={["Off", "10s", "20s", "30s"]}
-            value={seconds}
-            choose={setSeconds}
-          />
-          <T size={12} color={c.muted}>
-            {seconds === "Off"
-              ? "No timer"
-              : `${seconds.replace("s", "")} seconds for each answer`}
-          </T>
-        </View>
-        <Button
-          title="Start practice"
-          disabled={!validCount || !selectedSubjects.length}
-          onPress={() =>
-            start(
-              selectedSubjects,
-              selectedLevels,
-              count,
-              seconds === "Off" ? 0 : Number(seconds.replace("s", "")),
-            )
-          }
-        />
-      </Panel>
     </View>
-  );
-}
-export function PracticeSkillScreen({ skill }: { skill: PracticeSkill }) {
-  const c = useTheme();
-  return (
-    <Panel>
-      <T display size={25}>{skill === "Reading" ? "Reading passages" : "Listening exercises"}</T>
-      <T color={c.muted}>
-        {skill === "Reading" ? "Passages and comprehension questions are coming soon." : "Audio clips and comprehension questions are coming soon."}
-      </T>
-    </Panel>
-  );
+    {!!entry.example && <View style={{ backgroundColor: c.surface, borderRadius: 21, padding: 18, gap: 9 }}>
+      <Label>IN A SENTENCE</Label>
+      <T size={23} style={{ lineHeight: 35 }}>{before}{after.map((part, i) =>
+        <React.Fragment key={i}><T size={23} bold color={c.accent} style={{ backgroundColor: c.wash }}>{entry.term}</T>{part}</React.Fragment>
+      )}</T>
+      {!!entry.translation && <T color={c.muted}>{entry.translation}</T>}
+      <AudioButton title="Hear the sentence" speed={speed} text={entry.example}/>
+    </View>}
+    <Button title={learned ? "Mark as learning" : "Mark as learned"} onPress={toggle}/>
+    <StrokeDiagram key={entry.term} character={entry.term} readings={readings}/>
+  </View>;
 }
 export function Quiz({
-  readAloud, speed, plan, timeLimit, examMinutes = mockMinutes, complete, token, exit, stay, next,
+  readAloud, speed, plan, timeLimit, examMinutes = mockMinutes, complete, token, exit, stay, close, listening = false,
 }: {
   readAloud: boolean;
   speed: number;
@@ -371,14 +130,17 @@ export function Quiz({
   token: string;
   exit: { leave: () => void } | null;
   stay: () => void;
-  next: () => void;
+  close: () => void;
+  listening?: boolean;
 }) {
   const c = useTheme();
+  const scroll = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const [deck, setDeck] = useState<LearningDeck>();
   const [answers, setAnswers] = useState<LearningAnswer[]>([]);
   const [choice, setChoice] = useState<LearningAnswer>(null);
-  const [remaining, setRemaining] = useState(timeLimit);
-  const [assessmentTime, setAssessmentTime] = useState(examMinutes * 60);
+  const isMock = plan.mode === "mock";
+  const duration = isMock ? examMinutes * 60 : timeLimit;
+  const [secondsLeft, setSecondsLeft] = useState(duration);
   const [loading, setLoading] = useState(true);
   const [grading, setGrading] = useState(false);
   const [error, setError] = useState("");
@@ -402,7 +164,7 @@ export function Quiz({
     }).then(result => {
       if (controller.signal.aborted) return;
       started.current = Date.now();
-      if (plan.mode === "mock") deadline.current = started.current + examMinutes * 60_000;
+      deadline.current = started.current + duration * 1000;
       setDeck(result);
     }).catch(reason => {
       if (!controller.signal.aborted) setError(reason instanceof Error ? reason.message : "Questions could not be loaded.");
@@ -410,30 +172,23 @@ export function Quiz({
       if (!controller.signal.aborted) setLoading(false);
     });
     return () => controller.abort();
-  }, [plan, attempt, examMinutes]);
+  }, [plan, attempt, duration]);
 
   useEffect(() => () => submission.current?.abort(), []);
 
   const total = deck?.questions.length ?? 0;
   const q = deck?.questions[answers.length];
-  const isMock = plan.mode === "mock";
-  const mockExpired = isMock && assessmentTime === 0;
-  const timedOut = timeLimit > 0 && remaining === 0;
+  const mockExpired = isMock && secondsLeft === 0;
+  const timedOut = !isMock && duration > 0 && secondsLeft === 0;
   const order = Array.isArray(choice) ? choice : [];
   const hasAnswer = q?.format === "order" ? order.length === q.options.length : typeof choice === "string" && !!choice.trim();
   useEffect(() => {
-    if (!q || remaining === 0 || exit || grading) return;
-    const timer = setTimeout(() => setRemaining(value => value - 1), 1000);
-    return () => clearTimeout(timer);
-  }, [q, remaining, exit, grading]);
-
-  useEffect(() => {
-    if (!isMock || !deck?.questions.length) return;
-    const tick = () => setAssessmentTime(Math.max(0, Math.ceil((deadline.current - Date.now()) / 1000)));
+    if (!q || !duration || timedOut || mockExpired) return;
+    const tick = () => setSecondsLeft(secondsUntil(deadline.current, Date.now()));
     const timer = setInterval(tick, 250);
     const app = AppState.addEventListener("change", state => { if (state === "active") tick(); });
     return () => { clearInterval(timer); app.remove(); };
-  }, [deck, isMock]);
+  }, [q, duration, timedOut, mockExpired]);
 
   useEffect(() => {
     if (!readAloud || !spoken) return;
@@ -451,7 +206,7 @@ export function Quiz({
     setGrading(true);
     setError("");
     const selected = [...answers, lastChoice];
-    const finishedAt = deadline.current ? Math.min(deadline.current, Date.now()) : Date.now();
+    const finishedAt = plan.mode === "mock" ? Math.min(deadline.current, Date.now()) : Date.now();
     try {
       const result = await apiRequest<{ results: GradedAnswer[] }>("/practice/learning/submit", token, {
         method: "POST",
@@ -484,8 +239,8 @@ export function Quiz({
       complete({
         id: String(started.current),
         time: finishedAt,
-        mode: plan.subjects.length === 1 ? plan.subjects[0] : "Mixed",
-        subjects: plan.subjects,
+        mode: listening ? "Listening" : plan.subjects.length === 1 ? plan.subjects[0] : "Mixed",
+        subjects: listening ? undefined : plan.subjects,
         activity: plan.mode,
         level: plan.levels[0],
         levels: [...plan.levels],
@@ -498,7 +253,7 @@ export function Quiz({
       setGrading(false);
       submission.current = null;
     }
-  }, [answers, choice, complete, deck, plan, token]);
+  }, [answers, choice, complete, deck, plan, token, listening]);
 
   useEffect(() => {
     if (!mockExpired || submittedOnExpiry.current) return;
@@ -507,7 +262,7 @@ export function Quiz({
   }, [mockExpired, submit]);
 
   function updateChoice(value: LearningAnswer) {
-    if (grading || timedOut || (isMock && Date.now() >= deadline.current)) return;
+    if (grading || timedOut || (duration && Date.now() >= deadline.current)) return;
     setChoice(value);
   }
 
@@ -525,49 +280,70 @@ export function Quiz({
     if (!isMock && q.subject === "Kanji") setSpoken(q);
     setAnswers([...answers, skip ? null : choice]);
     setChoice(null);
-    setRemaining(timeLimit);
+    if (!isMock) {
+      deadline.current = Date.now() + duration * 1000;
+      setSecondsLeft(duration);
+    }
     setError("");
-    next();
+    scroll.current?.scrollTo({ y: 0, animated: false });
   }
 
+  const expired = timedOut || mockExpired;
+  const urgent = secondsLeft <= (isMock ? 60 : 5);
+  const clock = isMock ? formatClock(secondsLeft) : secondsLeft + "s";
+  const last = answers.length + 1 === total;
+  const blocked = expired || grading;
   return (
-    <View style={{ gap: 14 }}>
-      {loading ? <LoadingScene label="Preparing your questions…" /> : !q ? (
-        <Panel>
-          <T>{error || "No questions are available for these subjects and levels yet."}</T>
-          {!!error && <Button title="Try again" onPress={() => retry(value => value + 1)} />}
-        </Panel>
-      ) : <Panel>
-        {q.section && <T bold>{q.section} · Section {mockSections.indexOf(q.section) + 1} of {mockSections.length}</T>}
-        <Label>{exerciseLabels[q.type]} · {q.level} · QUESTION {answers.length + 1} OF {total}</Label>
-        <Meter value={(100 * answers.length) / total} />
-        {isMock && <T size={14} bold color={assessmentTime < 60 ? c.accent : c.muted}>
-          {mockExpired ? "Time’s up" : `${Math.floor(assessmentTime / 60)}:${String(assessmentTime % 60).padStart(2, "0")} remaining`}
-        </T>}
-        {timeLimit > 0 && <T size={13} bold color={remaining <= 5 ? c.accent : c.muted}>{timedOut ? "Time’s up" : remaining + "s left"}</T>}
-        {q.passage && <T size={19} style={{ padding: 14, borderRadius: 9, backgroundColor: c.rail }}>{q.passage}</T>}
-        <T display size={28}>{q.prompt}</T>
-        <QuestionInput key={q.id} question={q} choice={choice} update={updateChoice} disabled={timedOut || mockExpired || grading} />
-        {!exit && !!error && <T size={13} color={c.accent}>{error}</T>}
-        {grading && !exit && <LoadingSpinner label="Submitting your answers…" />}
-        <Button
-          title={grading ? "Submitting…" : answers.length + 1 === total || mockExpired ? "Submit quiz" : "Next question"}
-          disabled={grading || (!hasAnswer && !timedOut && !mockExpired)}
-          onPress={() => advance()}
-        />
-        {isMock && !mockExpired && !hasAnswer && answers.length + 1 < total && (
-          <Button title="Skip question" plain disabled={grading} onPress={() => advance(true)} />
-        )}
-        {!mockExpired && (answers.length + 1 < total || (!hasAnswer && !timedOut)) && (
-          <Button title="Submit early" plain disabled={grading} onPress={() => { void submit(); }} />
-        )}
-      </Panel>}
+    <View style={{ flex: 1, width: "100%", maxWidth: 620, alignSelf: "center" }}>
+      <View style={{ ...row, paddingHorizontal: 14, paddingVertical: 8 }}>
+        <Tap label="Exit quiz" onPress={close} style={{ width: 44, height: 44, borderRadius: 22,
+          backgroundColor: c.surface, alignItems: "center", justifyContent: "center" }}>
+          <X size={20} color={c.ink}/>
+        </Tap>
+        <View style={{ flex: 1, gap: 7 }}>
+          <T bold size={14}>{q ? `Question ${answers.length + 1} of ${total}` : isMock ? "Sample test" : "Practice"}</T>
+          {!!q && <Meter value={100 * (answers.length + 1) / total}/>}
+        </View>
+        {q && (isMock || timeLimit > 0) && <View accessible accessibilityLabel={expired ? "Time’s up" :
+          `${secondsLeft} seconds left for this ${isMock ? "test" : "question"}`}
+          style={{ ...row, gap: 5, backgroundColor: urgent ? "#FDE3D6" : c.surface, paddingHorizontal: 12, minHeight: 41, borderRadius: 16 }}>
+          <Timer size={18} color={urgent ? "#A33417" : c.accent}/>
+          <T bold color={urgent ? "#A33417" : c.ink} style={{ fontVariant: ["tabular-nums"] }}>{expired ? "Time’s up" : clock}</T>
+        </View>}
+      </View>
+      <ScrollView ref={scroll} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}
+        contentContainerStyle={{ flexGrow: 1, gap: 16, paddingHorizontal: 17, paddingTop: 10, paddingBottom: 18 }}>
+        {loading ? <LoadingScene label="Preparing your questions…" /> : !q ? (
+          <Panel>
+            <T>{error || "No questions are available for these subjects and levels yet."}</T>
+            {!!error && <Button title="Try again" onPress={() => retry(value => value + 1)} />}
+          </Panel>
+        ) : <>
+          {q.section && <T bold size={14}>{q.section} · Section {mockSections.indexOf(q.section) + 1} of {mockSections.length}</T>}
+          <PromptCard key={q.id} question={q} listening={listening} speed={speed}/>
+          <QuestionInput key={"input-" + q.id} question={q} choice={choice} update={updateChoice} disabled={blocked} />
+          {timedOut && <T color={c.muted} size={14}>{hasAnswer || order.length ? "Time’s up. Your answer is locked." : "Time’s up. This question will count as unanswered."}</T>}
+          {!exit && !!error && <T size={14}>{error}</T>}
+          {grading && !exit && <LoadingSpinner label="Submitting your answers…" />}
+          <View style={{ flexGrow: 1, justifyContent: "flex-end", gap: 6 }}>
+            <LessonAction title={grading ? "Submitting…" : last || mockExpired ? isMock ? "Submit test" : "Submit quiz" : "Next question"}
+              disabled={grading || (!hasAnswer && !expired)} press={() => advance()} />
+            <View style={{ ...row, justifyContent: "center", flexWrap: "wrap" }}>
+              {isMock && !mockExpired && !hasAnswer && !last &&
+                <Tap disabled={grading} onPress={() => advance(true)} style={{ padding: 12 }}><T bold color={c.accent}>Skip question</T></Tap>}
+              {!mockExpired && (!last || (!hasAnswer && !timedOut)) &&
+                <Tap disabled={grading} onPress={close} style={{ padding: 12 }}><T color={c.muted}>Submit early</T></Tap>}
+            </View>
+          </View>
+        </>}
+      </ScrollView>
       {exit && (
         <Modal transparent animationType="fade" onRequestClose={stay}>
           <View style={{ flex: 1, justifyContent: "center", padding: 24, backgroundColor: "rgba(0,0,0,0.55)" }}>
             <Panel>
-              <T display size={25}>End this quiz?</T>
+              <T display size={25}>{isMock ? "End this test?" : "End this quiz?"}</T>
               <T color={c.muted}>Submit now to see your score. Unanswered questions count toward the total.</T>
+              {!!q && duration > 0 && <T bold>{expired ? "Time’s up" : clock + " remaining"}</T>}
               {!!error && deck && <T size={13} color={c.accent}>{error}</T>}
               {grading && <LoadingSpinner label="Submitting your answers…" />}
               <Button title={grading ? "Submitting…" : "Submit and end"} disabled={!q || grading} onPress={() => { void submit(); }} />
@@ -580,109 +356,126 @@ export function Quiz({
     </View>
   );
 }
+function PromptCard({ question, speed, listening }: { question: LearningQuestion; speed: number; listening: boolean }) {
+  const c = useLessonColors();
+  const { prompt, type, passage } = question;
+  const { display, instruction } = presentPrompt(question);
+  return <View style={{ gap: 14, paddingHorizontal: 18, paddingTop: 17, paddingBottom: 34,
+    backgroundColor: c.surface, borderRadius: 24, overflow: "hidden", borderColor: c.line, borderWidth: 1, borderBottomWidth: 4 }}>
+    <Waves/>
+    <View style={between}>
+      <View style={{ backgroundColor: c.selected, paddingHorizontal: 11, paddingVertical: 6, borderRadius: 11, flexShrink: 1 }}>
+        <T bold size={13} color={c.positive}>{listening ? "Listening" : exerciseLabels[type]}</T>
+      </View>
+      <Label>{question.level}</Label>
+    </View>
+    {passage && (listening ? <AudioButton text={passage} speed={speed} title="Play passage"/>
+      : <T size={18} style={{ lineHeight: 30, padding: 13, borderRadius: 15, backgroundColor: c.rail }}>{passage}</T>)}
+    <T bold size={display ? 19 : prompt.length > 65 ? 20 : 24}>{instruction}</T>
+    {!!display && <T size={display.length > 8 ? 28 : display.length > 2 ? 39 : 61}
+      style={{ textAlign: "center", paddingVertical: 4 }}>{display}</T>}
+  </View>;
+}
+
 function QuestionInput({ question, choice, update, disabled }: {
   question: LearningQuestion;
   choice: LearningAnswer;
   update: (answer: LearningAnswer) => void;
   disabled: boolean;
 }) {
-  const c = useTheme();
-  if (question.format === "kana") return <TextInput
-    accessibilityLabel="Answer in kana"
-    placeholder="Enter kana"
-    placeholderTextColor={c.muted}
-    value={typeof choice === "string" ? choice : ""}
-    onChangeText={update}
-    autoCapitalize="none"
-    autoCorrect={false}
-    maxLength={100}
-    editable={!disabled}
-    style={{ minHeight: 52, padding: 12, fontSize: 20, color: c.ink, backgroundColor: c.bg, borderWidth: 1, borderColor: c.line, borderRadius: 9 }}
-  />;
+  const c = useLessonColors();
+  const { width } = useWindowDimensions();
+  if (question.format === "kana") return <View style={{ gap: 8 }}>
+    <T bold size={14} color={c.positive}>Answer in Japanese · Hiragana or katakana</T>
+    <TextInput
+      accessibilityLabel="Answer in Japanese using hiragana or katakana"
+      placeholder="Type the reading in kana"
+      placeholderTextColor={c.muted}
+      value={typeof choice === "string" ? choice : ""}
+      onChangeText={update}
+      autoCapitalize="none"
+      autoCorrect={false}
+      maxLength={100}
+      editable={!disabled}
+      style={{ minHeight: 65, padding: 14, fontSize: 22, color: c.ink, backgroundColor: c.surface, borderWidth: 1.5,
+        borderBottomWidth: 4, borderColor: choice ? c.selection : c.line, borderRadius: 18, textAlign: "center" }}
+    />
+  </View>;
 
   if (question.format === "order") {
     const order = Array.isArray(choice) ? choice : [];
-    const tiles = question.options.filter(option => !order.includes(option.id));
-    return <View style={{ gap: 12 }}>
-      <T size={13} color={c.muted}>Tap the parts in order. Tap a placed part to remove it.</T>
-      <View style={{ ...row, flexWrap: "wrap", minHeight: 60, padding: 8, backgroundColor: c.bg, borderRadius: 9, borderColor: c.line, borderWidth: 1 }}>
-        {order.map(id => {
-          const tile = question.options.find(option => option.id === id)!;
-          return <Tap key={id} label={`Remove ${tile.text}`} disabled={disabled} onPress={() => update(order.filter(item => item !== id))} style={{ backgroundColor: c.wash, padding: 10, minHeight: 44, borderRadius: 8 }}>
-            <T bold>{tile.text}</T>
-          </Tap>;
-        })}
+    const tile = (id: string, placed: boolean) => {
+      const option = question.options.find(o => o.id === id)!;
+      const used = !placed && order.includes(id);
+      return <Tap key={id} label={(placed ? "Remove " : "Add ") + option.text} disabled={disabled || used}
+        onPress={() => update(placed ? order.filter(item => item !== id) : [...order, id])}
+        style={{ backgroundColor: placed ? c.selected : used ? c.rail : c.surface, padding: 11, minHeight: 49,
+          borderRadius: 15, borderColor: placed ? c.selection : c.line, borderWidth: 1, borderBottomWidth: 4 }}>
+        <T size={18} color={used ? "transparent" : c.ink}>{option.text}</T>
+      </Tap>;
+    };
+    return <View style={{ gap: 14 }}>
+      <View style={{ ...row, flexWrap: "wrap", minHeight: 82, padding: 12, backgroundColor: c.raised, borderRadius: 18 }}>
+        {order.length ? order.map(id => tile(id, true)) : <T color={c.muted}>Build the Japanese sentence. Tap again to remove a tile.</T>}
       </View>
-      <View style={{ ...row, flexWrap: "wrap" }}>
-        {tiles.map(tile => <Tap key={tile.id} disabled={disabled} onPress={() => update([...order, tile.id])} style={{ backgroundColor: c.rail, padding: 10, minHeight: 44, borderRadius: 8 }}>
-          <T bold>{tile.text}</T>
-        </Tap>)}
-      </View>
+      <View style={{ ...row, flexWrap: "wrap", justifyContent: "center" }}>{question.options.map(o => tile(o.id, false))}</View>
     </View>;
   }
 
-  return question.options.map((option, i) => <Tap key={option.id} selected={option.id === choice} disabled={disabled}
-    onPress={() => update(option.id)} style={{ ...row, padding: 14, minHeight: 52, borderWidth: 1, borderRadius: 9,
-      borderColor: option.id === choice ? c.accent : c.line, backgroundColor: option.id === choice ? c.wash : c.bg }}>
-    <T size={13} color={c.muted}>{String.fromCharCode(65 + i)}</T>
-    <T style={{ flex: 1 }}>{option.text}</T>
-  </Tap>);
+  const grid = width >= 340 && question.options.every(o => o.text.length <= 13);
+  return <View style={{ flexDirection: "row", flexWrap: "wrap", margin: -5 }}>
+    {question.options.map((option, i) => {
+      const on = option.id === choice;
+      return <View key={option.id} style={{ width: grid ? "50%" : "100%", padding: 5 }}>
+        <Tap selected={on} disabled={disabled} onPress={() => update(option.id)}
+          style={{ flex: 1, flexDirection: grid ? "column" : "row", alignItems: "center", gap: 8, padding: 12,
+            justifyContent: "center", minHeight: grid ? 90 : 62, borderWidth: 1.5, borderBottomWidth: 5, borderRadius: 19,
+            borderColor: on ? c.selection : c.line, backgroundColor: on ? c.selected : c.surface }}>
+          <View style={{ width: 24, height: 24, alignItems: "center", justifyContent: "center", borderRadius: 9,
+            backgroundColor: on ? c.selection : c.rail }}>
+            <T bold size={12} color={on ? c.bg : c.muted}>{String.fromCharCode(65 + i)}</T>
+          </View>
+          <T bold={on} size={grid ? 20 : 17} style={grid ? { textAlign: "center" } : { flex: 1 }}>{option.text}</T>
+        </Tap>
+      </View>;
+    })}
+  </View>;
 }
 
-export function Result({ session, cards, addReview }: { session: Session; cards: ReviewCards; addReview: (question: Question) => void }) {
-  const c = useTheme();
-  const [mistakesOnly, setMistakesOnly] = useState(false);
-  const answered = session.answers.filter(answer => !!answer.choice).length;
-  const correct = score(session);
-  const visible = mistakesOnly ? session.answers.filter(answer => !isCorrect(answer)) : session.answers;
-  return (
-    <Panel>
-      <Label>
-        {(session.levels || [session.level]).join(" + ")} · {sessionTitle(session).toUpperCase()}
-      </Label>
-      <T display size={38}>
-        {correct} / {session.answers.length} correct
-      </T>
-      {answered < session.answers.length && <T color={c.muted}>{answered} of {session.answers.length} answered</T>}
-      <T color={c.muted}>
-        {new Date(session.time).toLocaleDateString()} · {session.seconds}s of
-        practice
-      </T>
-      {session.activity === "mock" && <View style={{ gap: 8 }}>
-        <Label>SECTION SCORES</Label>
-        {mockSections.map(section => {
-          const answers = session.answers.filter(answer => answer.question.section === section);
-          return <View key={section} style={between}>
-            <T>{section}</T><T bold>{answers.filter(isCorrect).length} / {answers.length}</T>
-          </View>;
-        })}
-      </View>}
-      {correct < session.answers.length && <Button plain title={mistakesOnly ? "Show all answers" : "Review missed questions"} onPress={() => setMistakesOnly(value => !value)} />}
-      {visible.map(a => {
-        const key = reviewKey(a.question);
-        return (
-        <View
-          key={a.question.id}
-          style={{
-            paddingTop: 12,
-            gap: 5,
-            borderTopWidth: 1,
-            borderColor: c.line,
-          }}
-        >
-          <T bold>{a.question.audio || a.question.prompt}</T>
-          {!!a.question.passage && <T color={c.muted}>{a.question.passage}</T>}
-          <T>{a.choice ? `${isCorrect(a) ? "Correct" : "Your answer"} · ${a.choice}` : "Unanswered"}</T>
-          {!isCorrect(a) && (
-            <T color={c.accent}>Correct answer · {a.question.answer}</T>
-          )}
-          {!!a.question.explanation && <T color={c.muted}>{a.question.explanation}</T>}
-          {key && (cards[key]
-            ? <T size={13} color={c.muted}>In review queue</T>
-            : <Button title="Add to spaced review" plain onPress={() => addReview(a.question)} />)}
+function ReviewAnswer({ value, missed = false }: { value: string; missed?: boolean }) {
+  const c = useLessonColors();
+  const night = c.bg === dark.bg;
+  const color = missed ? night ? "#FFC1AD" : "#973E25" : c.positive;
+  const Icon = missed ? X : Check;
+  return <View style={{ flex: 1, minWidth: 0, gap: 7, paddingHorizontal: 12, paddingVertical: 13,
+    backgroundColor: missed ? night ? "#482E2C" : "#FCE7E0" : c.selected }}>
+    <View style={{ ...row, gap: 5 }}>
+      <Icon size={15} strokeWidth={3} color={color}/>
+      <T bold size={12} style={{ flexShrink: 1 }} color={color}>{missed ? "Your answer" : "Correct answer"}</T>
+    </View>
+    <T bold size={17} color={c.ink}>{value || "Unanswered"}</T>
+  </View>;
+}
+
+export function Result({ session }: { session: Session }) {
+  const c = useLessonColors();
+  if (!session.answers.length) return <T>No questions to review</T>;
+  return <View style={{ width: "100%", maxWidth: 620, alignSelf: "center", gap: 15 }}>
+    {reviewAnswers(session).map(item =>
+      <View key={item.number} style={{ padding: 15, gap: 14, backgroundColor: c.surface, borderRadius: 22,
+        borderColor: c.line, borderWidth: 1, borderBottomWidth: 4 }}>
+        <View style={{ ...row, alignItems: "flex-start" }}>
+          <View style={{ backgroundColor: c.rail, borderRadius: 10, paddingHorizontal: 9, paddingVertical: 6 }}>
+            <T bold size={13} color={c.muted}>Q{item.number}</T>
+          </View>
+          <T bold size={17} style={{ flex: 1, lineHeight: 25 }}>{item.prompt}</T>
         </View>
-        );
-      })}
-    </Panel>
-  );
+        <View style={{ flexDirection: "row", borderRadius: 15, overflow: "hidden", gap: 3 }}>
+          <ReviewAnswer value={item.correct}/>
+          {!item.right && <ReviewAnswer missed value={item.choice}/>}
+        </View>
+        {!item.right && <T color={c.muted} size={14} style={{ lineHeight: 21 }}>{item.explanation}</T>}
+      </View>
+    )}
+  </View>;
 }

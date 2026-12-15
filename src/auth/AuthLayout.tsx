@@ -1,14 +1,18 @@
-import React, { useEffect, useRef } from "react";
+import React from "react";
 import {
-  Animated, Easing, KeyboardAvoidingView, Platform,
+  KeyboardAvoidingView, Platform,
   ScrollView, StyleSheet, View,
 } from "react-native";
+import { StudyBackdrop } from "../theme/StudyBackdrop";
 import { Text } from "../theme/typography";
 import { StatusBar } from "expo-status-bar";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-import { yamajiColors as authColors } from "../theme/yamaji";
-import { useReducedMotion } from "../theme/useReducedMotion";
+const authColors = {
+  background: "#EFF8E9", surface: "#FFFFFF", text: "#163927", muted: "#496650",
+  accent: "#247346", onAccent: "#FFFFFF", border: "#C4DBC4", divider: "#CCDFCB",
+};
+
 
 export { authColors };
 
@@ -30,51 +34,6 @@ export const authStyles = StyleSheet.create({
   },
 });
 
-const petals = [
-  { side: "left", top: "12%", offset: 25, size: 7, alpha: 0.48 },
-  { side: "right", top: "20%", offset: 22, size: 10, alpha: 0.38 },
-  { side: "left", top: "42%", offset: 11, size: 8, alpha: 0.29 },
-  { side: "right", top: "61%", offset: 13, size: 8, alpha: 0.29 },
-  { side: "left", top: "82%", offset: 17, size: 6, alpha: 0.27 },
-] as const;
-
-function PetalBackdrop() {
-  const reduceMotion = useReducedMotion();
-  const drift = useRef(new Animated.Value(0)).current;
-
-  useEffect(() => {
-    if (reduceMotion) {
-      drift.setValue(0);
-      return;
-    }
-    const float = (toValue: number) => Animated.timing(drift, {
-      toValue, duration: 5000, easing: Easing.inOut(Easing.sin), useNativeDriver: Platform.OS !== "web",
-    });
-    const animation = Animated.loop(Animated.sequence([float(1), float(0)]));
-    animation.start();
-    return () => animation.stop();
-  }, [drift, reduceMotion]);
-
-  return (
-    <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={StyleSheet.absoluteFill}>
-      <View style={styles.outerRing} />
-      <View style={styles.innerRing} />
-      {petals.map(({ side, top, offset, size, alpha }, index) => (
-        <Animated.View key={top} style={{
-          position: "absolute", top, [side]: offset, width: size, height: size * 1.5,
-          backgroundColor: authColors.accent, borderTopLeftRadius: size, borderBottomRightRadius: size,
-          opacity: alpha,
-          transform: [
-            { translateY: drift.interpolate({ inputRange: [0, 1], outputRange: [0, 10 + index * 2] }) },
-            { translateX: drift.interpolate({ inputRange: [0, 1], outputRange: [0, side === "left" ? 7 : -7] }) },
-            { rotate: index % 2 === 0 ? "36deg" : "-42deg" },
-          ],
-        }} />
-      ))}
-    </View>
-  );
-}
-
 export function AuthWordmark() {
   return (
     <View accessible accessibilityLabel="Yamaji" style={styles.brand}>
@@ -84,11 +43,11 @@ export function AuthWordmark() {
   );
 }
 
-export function AuthLayout({ children, welcome = false }: { children: React.ReactNode; welcome?: boolean }) {
+export function AuthLayout({ children }: { children: React.ReactNode }) {
   return (
     <View style={styles.background}>
-      <StatusBar style="light" />
-      {!welcome && <PetalBackdrop />}
+      <StatusBar style="dark" />
+      <StudyBackdrop />
       <SafeAreaView style={styles.fill}>
         <KeyboardAvoidingView style={styles.fill} behavior={Platform.OS === "ios" ? "padding" : undefined}>
           <ScrollView
@@ -110,12 +69,4 @@ const styles = StyleSheet.create({
   scroll: { flexGrow: 1, alignItems: "center", justifyContent: "center" },
   column: { width: "100%", maxWidth: 460 },
   brand: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 9 },
-  outerRing: {
-    position: "absolute", top: -206, right: -142, width: 390, height: 390,
-    borderRadius: 195, borderWidth: 1, borderColor: "#30283D",
-  },
-  innerRing: {
-    position: "absolute", top: -179, right: -115, width: 336, height: 336,
-    borderRadius: 168, borderWidth: 1, borderColor: "#262438",
-  },
 });

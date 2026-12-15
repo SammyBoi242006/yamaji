@@ -1,11 +1,13 @@
 import React, { useEffect, useState } from "react";
-import { Image, Modal, StyleSheet, View } from "react-native";
+import { Image, Modal, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import Search from "lucide-react-native/icons/search";
 import { alphabet, answer, fresh, plan, status, type Kana, type Progress, type Script } from "./kana";
 import { KanaPractice } from "./KanaPractice";
 import { JourneySheet } from "./journey/JourneySheet";
 import { LessonAction, useLessonColors } from "./lesson/LessonUI";
+import { StudyBackdrop } from "./theme/StudyBackdrop";
+import { libraryDark } from "./Library";
 import { CharacterFrame } from "./CharacterFrame";
 import { TextInput, RegularText } from "./theme/typography";
 import { useReducedMotion } from "./theme/useReducedMotion";
@@ -132,8 +134,7 @@ export function CharacterSession({ title, progress, total, now, summary, close, 
   return <Modal animationType={reduced ? "none" : "slide"} onRequestClose={() => options ? show(false) : close()}>
       <RegularText.Provider value={!!session}>
       <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }}>
-        <Image accessible={false} pointerEvents="none" source={art} resizeMode="stretch"
-          style={[StyleSheet.absoluteFill, { width: "100%", height: "100%", opacity: c.library || c.bg === dark.bg ? 0.12 : 0.62 }]} />
+        <StudyBackdrop night={c.bg === dark.bg || c.bg === libraryDark.bg} library={c.library} />
         {session && task ?
           <CharacterFrame title={title} session={session} close={close} options={options} show={show}>{children}</CharacterFrame>
           : <View style={{ flex: 1, justifyContent: "center", padding: 22, gap: 18 }}>

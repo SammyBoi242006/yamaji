@@ -112,11 +112,14 @@ export function CharacterQuestion({ skill, prompt, hint, cue, sound, speed, glyp
           {!!hint && <T size={14} color={c.muted} style={{ textAlign: "center" }}>{hint}</T>}
         </View>
       </View>
-      {typed ? <TextInput value={text} onChangeText={input} editable={!checked && !locked}
-        accessibilityLabel={placeholder} placeholder={locked ? "Listen first" : placeholder} placeholderTextColor={c.muted}
+      {typed ? <View style={{ gap: 8 }}>
+        <T size={14} bold color={c.positive}>{placeholder}</T>
+        <TextInput value={text} onChangeText={input} editable={!checked && !locked}
+        accessibilityLabel={placeholder} placeholder={locked ? "Listen first" : "Type the reading"} placeholderTextColor={c.muted}
         autoCapitalize="none" autoCorrect={false} returnKeyType="done" onSubmitEditing={() => check()}
         style={{ backgroundColor: c.surface, color: c.ink, fontSize: 20, padding: 16, borderRadius: 16, borderWidth: 1,
           borderBottomWidth: 3, borderColor: text ? c.selection : c.line, textAlign: "center" }} />
+      </View>
         : <View style={{ flexDirection: "row", flexWrap: "wrap", marginHorizontal: -5 }}>
           {choices.map(option => {
             const correct = checked && option.glyph === glyph;

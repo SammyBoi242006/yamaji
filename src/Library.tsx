@@ -4,7 +4,6 @@ import { Text, TextInput } from "./theme/typography";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useQuery } from "@tanstack/react-query";
 import ArrowLeft from "lucide-react-native/icons/arrow-left";
-import ArrowUpRight from "lucide-react-native/icons/arrow-up-right";
 import ChevronRight from "lucide-react-native/icons/chevron-right";
 import Search from "lucide-react-native/icons/search";
 import { StrokeDiagram } from "./StrokeDiagram";
@@ -62,7 +61,7 @@ export function Library({ initial, browse }: { initial: Subject; browse: (shelf:
     </View>
     <Tap onPress={() => browse({ kind, scope: "All" })} style={{ ...between, padding: 22, minHeight: 114, backgroundColor: c.green, borderRadius: 19 }}>
       <View style={{ flex: 1, gap: 8 }}><T size={26} bold color="#FBF9FF">All {kind.toLowerCase()}</T><T size={14} color="#E4DAFC">{entryCount(total)}</T></View>
-      <T size={45} display color="#DDD1FA">{motifs[kind]}</T><ArrowUpRight size={18} color="#DDD1FA" />
+      <T size={45} display color="#DDD1FA">{motifs[kind]}</T>
     </Tap>
     <Label>Browse by level</Label>
     <View style={{ gap: 8 }}>{levels.map((level, i) => <Tap key={level} onPress={() => browse({ kind, scope: level })} style={{ ...between, minHeight: 72, paddingHorizontal: 15, paddingVertical: 10, backgroundColor: c.surface, borderRadius: 14, borderColor: c.line, borderWidth: 1 }}>
@@ -81,7 +80,7 @@ function EntryRow({ item, kind, learned, open }: { item: LibraryItem; kind: Shel
   return <Tap onPress={open} label={[item.term, subtitle, learned && "learned"].filter(Boolean).join(", ")} style={{ flex: 1, minWidth: 0, minHeight: glyph ? 128 : 82, gap: 8, justifyContent: "space-between", padding: glyph ? 12 : 15, borderWidth: 1, borderColor: c.line, borderRadius: glyph ? 16 : 12, backgroundColor: c.surface }}>
     <View style={between}>{kind === "Radicals" ? <Label>部首</Label> : <LevelBadge level={item.level} />}
       {grammar && <Text numberOfLines={1} style={{ flex: 1, color: c.muted, fontSize: 12 }}>{grammar.qualifier ?? item.tags?.join(" · ")}</Text>}
-      {learned ? <T color={c.accent}>✓</T> : <ArrowUpRight size={15} color={c.muted} />}</View>
+      {learned && <T color={c.accent}>✓</T>}</View>
     <Text numberOfLines={1} style={{ fontSize: glyph ? 36 : 22, color: c.ink, fontWeight: "600" }}>{grammar?.forms[0] ?? item.term}</Text>
     <Text numberOfLines={glyph ? 1 : 2} style={{ color: c.muted, fontSize: 14 }}>{subtitle}</Text>
   </Tap>;

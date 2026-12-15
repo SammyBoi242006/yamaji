@@ -9,6 +9,8 @@ import { useReducedMotion } from "./theme/useReducedMotion";
 import { strokeOrder } from "./StrokeDiagram";
 import { relatedWords } from "./libraryData";
 import { LessonAction, useLessonColors } from "./lesson/LessonUI";
+import { ArrangeQuestion } from "./ArrangeQuestion";
+import { readingSentence } from "./tiles";
 import { CharacterQuestion, Sound } from "./CharacterQuestion";
 import { Instruction } from "./CharacterFrame";
 import { shuffle } from "./study";
@@ -103,13 +105,15 @@ export function KanjiPractice({ item, pool, skill, speed, cards, next }: {
   const paths = radical?.paths ?? strokes.data?.stroke_order?.paths;
   const lines = paths?.map(path => strokePoints(path, false, true));
   const ready = lines?.length && lines.every(line => line.length > 1);
+  if (skill === "arrange") return <ArrangeQuestion parts={readingSentence(item.glyph, sound)}
+    speed={speed} sound={sound} next={next} cue={`${item.glyph} (${item.meanings[0]}) is read as “${sound}”.`}/>;
   const prompt = (radical ? radicalPrompts : prompts)[skill];
   if (skill !== "study" && skill !== "write") return <CharacterQuestion
     skill={skill} speed={speed} sound={sound} prompt={prompt} glyph={item.glyph}
     cue={skill === "find" ? radical?.linkedKanji[0] ?? item.meanings[0] : item.glyph}
     hint={radical && skill === "find" ? "Meaning of the radical · " + item.meanings[0] : undefined}
     choices={choices.map(k => ({ glyph: k.glyph, text: skill === "read" ? k.meanings[0] : k.glyph }))}
-    placeholder="Kana or romaji" accepts={text => skill === "dictation" ? normalizeReading(text) === sound : item.readings.includes(normalizeReading(text))}
+    placeholder="Answer in Japanese · Kana or romaji" accepts={text => skill === "dictation" ? normalizeReading(text) === sound : item.readings.includes(normalizeReading(text))}
     explain={(text, correct) => [item.glyph, audio ? sound : skill === "recall" && correct ? normalizeReading(text) : item.readings.slice(0,3).join("、"), item.meanings[0]].join(" · ")}
     next={next} />;
   return <>

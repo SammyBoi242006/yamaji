@@ -1,6 +1,8 @@
 import React, { useRef, useState } from "react";
 import { ScrollView, StyleSheet, View, useWindowDimensions, type GestureResponderEvent } from "react-native";
 import Svg, { Circle, Path, Polyline } from "react-native-svg";
+import { ArrangeQuestion } from "./ArrangeQuestion";
+import { wordTiles } from "./tiles";
 import { CharacterQuestion, Sound } from "./CharacterQuestion";
 import { Instruction } from "./CharacterFrame";
 import { LessonAction, useLessonColors } from "./lesson/LessonUI";
@@ -148,6 +150,13 @@ export function KanaPractice({ item, skill, pool, speed, next, confusedWith }: {
     </View>}
     <Writing lines={lines} trace={false} size={padSize} />
   </>, <LessonAction title="Practise writing" press={() => next?.(true)} />);
+  if (skill === "arrange") {
+    const word = example?.word ?? item.example ?? item.glyph;
+    const reading = example?.reading ?? item.reading;
+    const parts = wordTiles(word, reading);
+    return <ArrangeQuestion parts={parts} speed={speed} sound={word} next={next}
+      cue={parts.at(-1) === "読みます。" ? `${word} is read as “${reading}”.` : [example?.meaning, reading].filter(Boolean).join(" · ")}/>;
+  }
   const listen = skill === "listen" || skill === "dictation";
   const find = skill === "find";
   const prompt = {
@@ -161,7 +170,7 @@ export function KanaPractice({ item, skill, pool, speed, next, confusedWith }: {
     cue={find ? item.reading : item.example ?? item.glyph} glyph={item.glyph}
     hint={item.example && (find || skill === "listen") ? "Choose the small kana in this sound." : undefined}
     choices={choices.map(k => ({ glyph: k.glyph, text: skill === "read" ? k.reading : k.glyph }))}
-    placeholder="Type in romaji" accepts={text => acceptsReading(item, text, listen)}
+    placeholder="Answer in romaji · Latin letters" accepts={text => acceptsReading(item, text, listen)}
     explain={(_text, correct, selection) => {
       const picked = choices.find(k => k.glyph === selection);
       return item.glyph + " · " + label + (!correct && picked ? " / " + picked.glyph + " · " + picked.reading : "");

@@ -96,7 +96,7 @@ export function CourseActivity({ course, target, resume, timed, learner, token, 
     press: () => { Keyboard.dismiss(); void update("answer"); }, disabled: !answerReady || blocked };
   else if (current) primary = exercise && !exercise.optional
     ? { title: "Pause lesson", press: exit } : { title: "Skip unavailable activity", press: () => { void update("skip"); }, disabled: blocked };
-  return <CourseMediaPreferences.Provider value={{ download, speaking }}><KeyboardAvoidingView style={{ flex: 1, backgroundColor: c.bg }}
+  return <CourseMediaPreferences.Provider value={{ download, speaking }}><KeyboardAvoidingView style={{ flex: 1 }}
     behavior={Platform.OS === "ios" ? "padding" : undefined}>
     <View style={{ flex: 1, width: "100%", maxWidth: 570, alignSelf: "center" }}>
       <View style={{ paddingHorizontal: 12 }}><LessonHeader run={run} exit={exit} reduced={reduced} /></View>
