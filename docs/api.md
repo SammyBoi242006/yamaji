@@ -53,6 +53,14 @@ Configure the Google web client in Supabase and set the matching public `EXPO_PU
 
 Set `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, and `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` on separate lines in `.env.local` and rebuild the APK after changing them.
 
+### Check Google sign-in before distributing an Android build
+
+Run `apksigner verify --print-certs path/to/Yamaji.apk` on the exact APK being distributed. Compare the signer's SHA-1 and package with the Android client in Google Auth Platform → Clients. The project keystore and the machine's `~/.android/debug.keystore` can produce different signatures. For Play installations, check the Play app signing certificate. Use a private release key for production.
+
+If the account picker closes immediately after account selection, check this pairing first. Android can report a cancellation before any token reaches Supabase. Keep the web client ID as the token audience. Confirm that selecting an account opens Yamaji without a browser, that the session survives restarting the app, and that signing out allows a different account.
+
+Google controls the hosted consent screen. Set the app name to Yamaji in Google Auth Platform → Branding and complete Google's [branding verification and publication](https://support.google.com/cloud/answer/15549049) for the public app. The Supabase callback hostname can appear while the app is in testing.
+
 ## Deploy and exercise
 
 1. Apply migrations with `supabase db push --linked`.

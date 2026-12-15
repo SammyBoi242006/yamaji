@@ -310,7 +310,8 @@ export function Settings({
     </Panel>
     <Panel>
       <Label>PRIVACY</Label>
-      {["Privacy policy", "Terms of use"].map(title => <View key={title} accessibilityState={{ disabled: true }} style={{ minHeight: 44, justifyContent: "center", borderBottomWidth: 1, borderColor: c.line }}><T color={c.muted}>{title}</T></View>)}
+      <Item title="Privacy policy" onPress={() => openUrl("https://privacy-policy.yamaji.app/")} />
+      <Item title="Terms of use" onPress={() => openUrl("https://tos.yamaji.app/")} />
     </Panel>
     <Panel>
       <Label>ABOUT</Label>
