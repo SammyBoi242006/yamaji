@@ -334,7 +334,7 @@ export function reviewAnswers(session: Session) {
     return { ...item, right: false as const, choice, correct: question.answer, explanation };
   });
 }
-export const sessionTitle = (s: Session) => s.activity === "mock" ? "Sample test" : s.activity === "focus" ? "Focused practice" : s.subjects?.join(" + ") || s.mode;
+export const sessionTitle = (s: Session) => s.activity === "mock" ? "Mock test" : s.activity === "focus" ? "Focused practice" : s.subjects?.join(" + ") || s.mode;
 export const dateKey = (time: number) => new Date(time).toDateString();
 export type StudyActivity = { time: number };
 

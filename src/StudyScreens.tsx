@@ -301,7 +301,7 @@ export function Quiz({
           <X size={20} color={c.ink}/>
         </Tap>
         <View style={{ flex: 1, gap: 7 }}>
-          <T bold size={14}>{q ? `Question ${answers.length + 1} of ${total}` : isMock ? "Sample test" : "Practice"}</T>
+          <T bold size={14}>{q ? `Question ${answers.length + 1} of ${total}` : isMock ? "Mock test" : "Practice"}</T>
           {!!q && <Meter value={100 * (answers.length + 1) / total}/>}
         </View>
         {q && (isMock || timeLimit > 0) && <View accessible accessibilityLabel={expired ? "Time’s up" :

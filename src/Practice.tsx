@@ -62,7 +62,7 @@ export function Practice({ level, start, sample, openSkill, learningActions }: {
       <Label>練習</Label>
     </View>
     <View style={{ ...row, backgroundColor: c.surface, padding: 5, borderRadius: 20, gap: 4 }}>
-      {["Custom quiz", "Sample test"].map((title, i) => {
+      {["Custom quiz", "Mock test"].map((title, i) => {
         const active = test === Boolean(i);
         const Icon = i ? ClipboardList : Zap;
         const color = active ? "#FBFFEA" : c.muted;
@@ -73,7 +73,7 @@ export function Practice({ level, start, sample, openSkill, learningActions }: {
       })}
     </View>
     {test ? <View style={{ backgroundColor: "#193F30", padding: 20, borderRadius: 24, gap: 13 }}>
-      <Label color="#BCE994">JLPT {examLevel} · SAMPLE TEST</Label>
+      <Label color="#BCE994">JLPT {examLevel} · MOCK TEST</Label>
       <T size={24} bold color="#FFFFFF">{mockQuestionCount} questions · {minutes} min</T>
       {mockSections.map((section, i) => <View key={section} style={row}>
         <T bold color="#BCE994">0{i + 1}</T><T color="#F3F8EF">{section}</T>
@@ -133,7 +133,7 @@ export function Practice({ level, start, sample, openSkill, learningActions }: {
       <View style={row}><Timer size={18} color={c.accent}/><T bold size={16}>{test ? "Test duration" : "Time per question"}</T></View>
       {test ? <Picks items={[10, 15, 20, 30]} active={n => minutes === n} choose={setMinutes} label={n => n + " min"}/>
         : <Picks items={[0, 10, 20, 30, 60]} active={n => n === seconds} choose={setSeconds} label={n => n ? n + "s" : "Off"}/>}
-      <LessonAction title={test ? "Start sample test" : validCount ? `Start quiz · ${count} questions` : "Start quiz"}
+      <LessonAction title={test ? "Start mock test" : validCount ? `Start quiz · ${count} questions` : "Start quiz"}
         disabled={!test && (!validCount || !subjects.length)}
         press={() => test ? sample(examLevel, minutes) : start(subjects, selected, count, seconds)}
         style={{ borderRadius: 17, borderBottomWidth: 4, borderColor: "#153A26" }}/>
