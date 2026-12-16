@@ -1,3 +1,4 @@
+import { testedLessons } from "./model.ts";
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2";
 import type { CourseProgress, CourseRun, EvidenceSummary, Objective } from "../../../_shared/course.ts";
 import type { RequestContext } from "../../_shared/auth.ts";
@@ -42,16 +43,19 @@ export function activities(course: Course, target: string, kind: Target["kind"],
   if (kind === "lesson" && lesson) return { lesson, title: lesson.title,
     bank: eligible([...lesson.questions, ...educationalBank(course, lesson.id)]).slice(0, 24), objectives: lesson.objectives };
   if (chapter && kind !== "final") {
-    const focused = prior?.needsWork.length ? chapter.lessons.filter(item => item.objectives.some(objective => prior.needsWork.includes(objective.id))) : chapter.lessons;
+    const required = testedLessons(chapter);
+    const focused = prior?.needsWork.length ? required.filter(item => item.objectives.some(objective => prior.needsWork.includes(objective.id))) : required;
     const pairs = focused.map(item => {
       const choices = eligible(item.assessment);
+      if (chapter.id.startsWith("mock-")) return choices;
+      if (course.id === "n5-speaking-preview" || course.id === "n5-japanese") return [choices[retry % choices.length]];
       return retry % 2 ? [...choices].reverse() : choices;
     });
     const assessment = pairs.flat().length <= 24 ? pairs.flat() : [0, 1].flatMap(index => pairs.flatMap(pair => pair.slice(index, index + 1))).slice(0, 24);
     const audio = kind === "checkpoint" && !prior?.needsWork.length ? eligible(chapter.practiceAudio ?? []) : [];
     const bank = [...assessment, ...audio].slice(0, 24);
     return { title: kind === "checkpoint" ? chapter.checkpointTitle ?? `${chapter.title} checkpoint` : `${chapter.title} challenge`,
-      bank, objectives: chapter.lessons.flatMap(item => item.objectives) };
+      bank, objectives: required.flatMap(item => item.objectives) };
   }
   if (kind === "final") {
     const groups = course.chapters.map(chapter => ({ chapter, keys: new Set(chapter.lessons.flatMap(lesson => lesson.objectives.map(goal => goal.id))) }));
@@ -221,20 +225,24 @@ export async function courseController(req: Request, ctx: RequestContext, path: 
   const [, id, root, runId, action, extra] = path.split("/").filter(Boolean);
   const firstStepsPreview = options.firstStepsPreview ?? Deno.env.get("YAMAJI_N5_FIRST_STEPS_PREVIEW") === "true";
   const firstStepsRelease = options.firstStepsRelease ?? releaseEnabled();
-  if (!id && req.method === "GET") return json({ courses: availability(firstStepsPreview || firstStepsRelease),
-    firstSteps: firstStepsRelease ? { level: "N5", title: "First Steps", available: true, courseId: firstStepsId } : undefined }, 200, cacheHeaders());
+  if (!id && req.method === "GET") return json({ courses: availability(firstStepsPreview || firstStepsRelease, true),
+    firstSteps: firstStepsRelease || firstStepsPreview ? { level: "N5", title: "First Steps", available: true, courseId: firstStepsId } : undefined }, 200, cacheHeaders());
   const preview = options.curriculumPreview ?? (Deno.env.get("YAMAJI_N5_CURRICULUM_PREVIEW") === "true" || Deno.env.get("YAMAJI_N5_WRITING_PREVIEW") === "true");
-  const course = id && courseById(id, undefined, id === firstStepsId ? firstStepsPreview || firstStepsRelease : preview);
+  const speaking = id === "n5-speaking-preview";
+  if (speaking && (!ctx.user || ctx.user.id !== Deno.env.get("YAMAJI_N5_PREVIEW_OWNER"))) return missing();
+  const course = id && courseById(id, undefined, speaking || (id === firstStepsId ? firstStepsPreview || firstStepsRelease : preview));
   if (!course || extra) return missing();
+  if (speaking && !root && req.method === "GET")
+    return json({ ...courseRoadmap(course), playablePreview: true }, 200, { "Cache-Control": "private, no-store" });
   if (!root && req.method === "GET") return json(courseRoadmap(course.playablePreview && firstStepsRelease
     ? { ...course, earlyAccess: true, title: "First Steps" } : course), 200, cacheHeaders());
   if (root === "references" && runId && !action && req.method === "GET") {
     if (!course.chapters.some(chapter => chapter.lessons.some(lesson => lesson.id === runId))) return missing();
-    return json({ data: referencesFor(course.id, runId, course.version) }, 200, cacheHeaders());
+    return json({ data: referencesFor(course.id, runId, course.version) }, 200, speaking ? { "Cache-Control": "private, no-store" } : cacheHeaders());
   }
   if (root === "guide" && runId && !action && req.method === "GET") {
     const guide = lessonGuide(course, runId);
-    return guide ? json(guide, 200, cacheHeaders()) : missing();
+    return guide ? json(guide, 200, speaking ? { "Cache-Control": "private, no-store" } : cacheHeaders()) : missing();
   }
   if (!ctx.user) return problem(401, "AUTH_REQUIRED", "Sign in to save course progress.");
   const db = (options.database ?? privateClient)();

@@ -24,6 +24,18 @@ export type Unit = { id: string; title: string; number: number; chapter: Chapter
 export type Section = (typeof sections)[number] & { number: number; units: Unit[] };
 
 export function buildJourney(course: CourseRoadmap): Section[] {
+  if (course.id === "n5-speaking-preview" || course.id === "n5-japanese") return course.chapters.map((chapter, index) => {
+    const units: Unit[] = [];
+    for (const lesson of chapter.lessons) {
+      const title = lesson.group ?? chapter.title;
+      if (units.at(-1)?.title !== title) units.push({ id: chapter.id + "." + (units.length + 1),
+        title, number: units.length + 1, chapter, nodes: [] });
+      units.at(-1)!.nodes.push({ ...lesson, lesson });
+    }
+    units.at(-1)?.nodes.push({ id: "checkpoint:" + chapter.id, kind: "checkpoint",
+      title: chapter.checkpointTitle ?? "Section Challenge", outcome: chapter.outcome });
+    return { title: chapter.title, japanese: course.level, chapters: [chapter.id], outcome: course.preview ? course.description : chapter.outcome, number: index + 1, units };
+  });
   return sections.map((section, index) => {
     const units: Unit[] = [];
     const chapters = course.playablePreview ? index === 0 ? course.chapters : [] : course.chapters.filter(item => section.chapters.includes(item.id));
@@ -66,8 +78,8 @@ export function nodeState(node: Node, unit: Unit, course: CourseRoadmap, progres
   const lessonStatus = progress?.lessons[node.id];
   const publishedOnly = course.preview && !course.playablePreview;
   const done = node.kind === "final" ? !!progress?.finalPassed : node.lesson ? passed(node.id)
-    : !!(course.playablePreview ? progress?.previewMilestones : progress?.chapters)?.includes(unit.chapter.id);
-  const requiredLessons = node.lesson?.requires ?? (node.kind === "checkpoint" && !course.playablePreview ? unit.chapter.lessons.map(lesson => lesson.id) : []);
+    : !!(course.playablePreview && course.id !== "n5-speaking-preview" ? progress?.previewMilestones : progress?.chapters)?.includes(unit.chapter.id);
+  const requiredLessons = node.lesson?.requires ?? (node.kind === "checkpoint" && (!course.playablePreview || course.id === "n5-speaking-preview") ? unit.chapter.lessons.map(lesson => lesson.id) : []);
   const allLessons = course.chapters.flatMap(chapter => chapter.lessons);
   const requirements = node.kind === "final"
     ? course.chapters.filter(chapter => !progress?.chapters.includes(chapter.id)).map(chapter => chapter.checkpointTitle ?? chapter.title + " checkpoint")

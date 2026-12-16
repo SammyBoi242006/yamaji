@@ -35,11 +35,16 @@ export function LearnJourneyScreen({ level, token, learner, open, review, journa
   const reducedMotion = useReducedMotion();
   const catalogue = useQuery({ queryKey: ["courses"], queryFn: ({ signal }) =>
     cachedContent<{ courses: CourseAvailability[]; firstSteps?: CourseAvailability }>("/courses", signal) });
+  const [kana, setKana] = useState(false);
+  const mainCourse = catalogue.data?.value.courses.find(item => item.courseId === "n5-japanese" && item.available);
   const firstSteps = catalogue.data?.value.firstSteps ??
     catalogue.data?.value.courses.find(item => item.courseId === "japanese-foundations-first-steps");
-  const courseId = selected === "N5" && firstSteps?.available ? firstSteps.courseId : undefined;
-  const metadata = useQuery({ queryKey: ["course-roadmap", courseId], enabled: !!courseId,
-    queryFn: ({ signal }) => cachedContent<CourseRoadmap>('/courses/' + courseId, signal) });
+  const speaking = __DEV__ && selected === "N5" && process.env.EXPO_PUBLIC_N5_SPEAKING_PREVIEW === "true";
+  const courseId = speaking ? "n5-speaking-preview" : selected === "N5" && mainCourse && !kana ? mainCourse.courseId : selected === "N5" && firstSteps?.available ? firstSteps.courseId : undefined;
+  const metadata = useQuery({ queryKey: ["course-roadmap", courseId, speaking ? learner : null], enabled: !!courseId,
+    queryFn: async ({ signal }) => speaking
+      ? { value: await apiRequest<CourseRoadmap>('/courses/' + courseId, token, { signal }), cached: false }
+      : cachedContent<CourseRoadmap>('/courses/' + courseId, signal) });
   const progress = useQuery({ queryKey: progressKey(learner, courseId ?? ""), enabled: !!learner && !!courseId && !!token, staleTime: 0, retry: 1,
     queryFn: ({ signal }) => apiRequest<CourseProgress>('/courses/' + courseId + '/progress', token, { signal }) });
   const activeId = progress.data?.active?.id;
@@ -65,16 +70,16 @@ export function LearnJourneyScreen({ level, token, learner, open, review, journa
       <View style={{ ...row, gap: 7 }}>
         <Tap label={"Choose JLPT level, " + selected + " selected"} onPress={() => setSheet({ kind: "levels" })}
           style={{ ...row, gap: 5, borderWidth: 1, borderColor: c.line, borderRadius: 10, minHeight: 44, paddingHorizontal: 10 }}>
-          <T bold size={14}>{selected}</T><ChevronDown size={14} color={c.ink} />
+          <T bold size={14}>{kana && selected === "N5" ? "Kana" : selected}</T><ChevronDown size={14} color={c.ink} />
         </Tap>
-        {!!course && (!course.preview || course.playablePreview) && <Tap label="Learning preferences" onPress={() => setSheet({ kind: "preferences" })}
+        {!!course && !speaking && (!course.preview || course.playablePreview) && <Tap label="Learning preferences" onPress={() => setSheet({ kind: "preferences" })}
           style={{ minWidth: 44, minHeight: 44, alignItems: "center", justifyContent: "center" }}>
           <SlidersHorizontal size={18} color={c.ink} />
         </Tap>}
       </View>
     </View>
     {expanded && <ScrollView style={{ maxHeight: "46%", flexGrow: 0 }}><LevelProgress learner={learner} journal={journal} level={selected}/></ScrollView>}
-    {course ? <Journey key={course.id + "." + course.version} course={course} progress={progress.data} saved={saved.data ?? undefined}
+    {course ? <Journey token={token} key={course.id + "." + course.version} course={course} progress={progress.data} saved={saved.data ?? undefined}
       syncing={progress.isPending} syncError={!!progress.error} cached={!!metadata.data?.cached} retry={() => { void metadata.refetch(); void progress.refetch(); }}
       open={open} review={review} reducedMotion={reducedMotion} sheet={sheet} show={setSheet} close={close} />
       : selected === "N5" && (catalogue.isFetching || metadata.isFetching || !catalogue.data && !catalogue.error)
@@ -91,16 +96,20 @@ export function LearnJourneyScreen({ level, token, learner, open, review, journa
           <JourneyAction title="Retry" onPress={() => { void catalogue.refetch(); if (courseId) void metadata.refetch(); }} />}
       </View>}
     {sheet?.kind === "levels" && <JourneySheet title="JLPT courses" eyebrow="Yamaji" close={close} reducedMotion={reducedMotion}>
-      {(["N5", "N4", "N3", "N2", "N1"] as const).map(item => <Tap key={item} selected={selected === item}
-        onPress={() => { select(item); close(); }} style={{ ...between, minHeight: 48, paddingHorizontal: 11, backgroundColor: selected === item ? c.panel : c.rail, borderRadius: 9 }}>
-        <T bold>{item}</T><T color={c.muted}>{item === "N5" ? "First Steps" : "Coming soon"}</T>
+      {(["N5", "N4", "N3", "N2", "N1"] as const).map(item => <Tap key={item} selected={selected === item && !kana}
+        onPress={() => { setKana(false); select(item); close(); }} style={{ ...between, minHeight: 48, paddingHorizontal: 11, backgroundColor: selected === item ? c.panel : c.rail, borderRadius: 9 }}>
+        <T bold>{item}</T><T color={c.muted}>{item === "N5" ? mainCourse ? "Japanese course" : "First Steps" : "Coming soon"}</T>
       </Tap>)}
+      {mainCourse && firstSteps?.available && <Tap selected={kana} onPress={() => { setKana(true); select("N5"); close(); }}
+        style={{ ...between, minHeight: 48, paddingHorizontal: 11 }}>
+        <T bold>Kana</T><T color={c.muted}>First Steps</T>
+      </Tap>}
     </JourneySheet>}
     {sheet?.kind === "preferences" && course && <LearnPreferencesSheet course={course.id} learner={learner} token={token} close={close} reducedMotion={reducedMotion} />}
   </View>;
 }
 
-function Journey({ course, progress, saved, syncing, syncError, cached, retry, open, review, reducedMotion, sheet, show, close }: {
+function Journey({ token, course, progress, saved, syncing, syncError, cached, retry, open, review, reducedMotion, sheet, show, close }: { token: string;
   course: CourseRoadmap; progress?: CourseProgress; saved?: CourseRun; syncing: boolean; syncError: boolean; cached: boolean;
   retry: () => void; open: Launch; review: (level: Level) => void; reducedMotion: boolean;
   sheet?: Sheet; show: (sheet: Sheet) => void; close: () => void;
@@ -194,10 +203,10 @@ function Journey({ course, progress, saved, syncing, syncError, cached, retry, o
           <T bold color="#FAFFE9" size={17} style={{ flexShrink: 1 }}>{section.number} · {section.title}</T>
           <ChevronDown size={17} color="#D9FBC0"/>
         </Tap>
-        {unit && <Tap disabled={!course.playablePreview || section.units.length <= 1} onPress={() => show({ kind: "units" })}
+        {unit && <Tap disabled={(!course.playablePreview && course.id !== "n5-japanese") || section.units.length <= 1} onPress={() => show({ kind: "units" })}
           style={{ ...row, minHeight: 38 }}>
           <T color="#EBFBE4" size={13} style={{ flexShrink: 1 }}>Unit {unit.number} · {unit.title}</T>
-          {course.playablePreview && section.units.length > 1 && <ChevronDown size={14} color="#D9FBC0"/>}
+          {(course.playablePreview || course.id === "n5-japanese") && section.units.length > 1 && <ChevronDown size={14} color="#D9FBC0"/>}
         </Tap>}
         {unit && progress && trackPreview && <UnitProgress key={unit.id} value={completed / unit.nodes.length} reducedMotion={reducedMotion} />}
       </View>
@@ -246,7 +255,7 @@ function Journey({ course, progress, saved, syncing, syncError, cached, retry, o
         <T bold>{item.number} · {item.title}</T>
       </Tap>)}
     </JourneySheet>}
-    {sheet?.kind === "guide" && unit && <UnitGuide unit={unit} course={course} close={close} reducedMotion={reducedMotion} />}
+    {sheet?.kind === "guide" && unit && <UnitGuide token={token} unit={unit} course={course} close={close} reducedMotion={reducedMotion} />}
     {preview && previewUnit && <LessonPreview node={preview} state={nodeState(preview, previewUnit, course, progress)}
       course={course} active={active} progressLoaded={!!progress} fraction={fraction} reducedMotion={reducedMotion} close={close} launch={launch} />}
   </>;
@@ -268,14 +277,16 @@ function UnitProgress({ value, reducedMotion }: { value: number; reducedMotion: 
   </View>;
 }
 
-function UnitGuide({ unit, course, close, reducedMotion }: { unit: Unit; course: CourseRoadmap; close: () => void; reducedMotion: boolean }) {
+function UnitGuide({ token, unit, course, close, reducedMotion }: { token: string; unit: Unit; course: CourseRoadmap; close: () => void; reducedMotion: boolean }) {
   const c = useJourneyColors();
   const firstLesson = unit.nodes.find(node => node.lesson)?.id;
   const excerpt = useQuery({
     queryKey: ["course-guide", course.id, course.version, firstLesson],
     enabled: !!firstLesson,
     retry: false,
-    queryFn: ({ signal }) => cachedContent<{ title: string; blocks: LessonBlock[] }>('/courses/' + course.id + '/guide/' + firstLesson, signal),
+    queryFn: async ({ signal }) => course.id === "n5-speaking-preview"
+      ? { value: await apiRequest<{ title: string; blocks: LessonBlock[] }>('/courses/' + course.id + '/guide/' + firstLesson, token, { signal }), cached: false }
+      : cachedContent<{ title: string; blocks: LessonBlock[] }>('/courses/' + course.id + '/guide/' + firstLesson, signal),
   });
   const material = excerpt.data?.value;
   return <JourneySheet title={unit.title} eyebrow={'Unit ' + unit.number + ' guide'} close={close} reducedMotion={reducedMotion}>

@@ -47,12 +47,18 @@ Deno.test("the full Section 1 authoring graph preserves Phase 5 and exhaustively
   assert.equal(courseById(course.id, 1), firstSteps.course);
 });
 
-Deno.test("the public First Steps release is the only N5 catalogue entry and requires sign-in for playback", async () => {
+Deno.test("the N5 course and separate First Steps release both require sign-in for playback", async () => {
   const request = (path: string) => courseController(new Request("http://local" + path), {} as RequestContext, path,
     { firstStepsPreview: false, firstStepsRelease: true, curriculumPreview: false });
   const catalogue = await (await request("/courses"))!.json();
-  assert.deepEqual(catalogue.courses.filter((item: { level: string }) => item.level === "N5"), [catalogue.firstSteps]);
-  assert.equal(catalogue.courses[0].title, "First Steps");
+  assert.deepEqual(catalogue.courses.filter((item: { level: string }) => item.level === "N5"), [
+    {level:"N5",title:"Japanese N5",available:true,courseId:"n5-japanese"},
+  ]);
+  const n5 = await (await request("/courses/n5-japanese")).json();
+  assert(!n5.preview);
+  assert.equal(n5.chapters.length,12);
+  assert.equal((await request("/courses/n5-japanese/progress")).status,401);
+  assert.equal(catalogue.firstSteps.title, "First Steps");
   assert.equal(catalogue.firstSteps.courseId, course.id);
   const publicRoadmap = await (await request("/courses/" + course.id))!.json();
   assert.equal(publicRoadmap.earlyAccess, true);

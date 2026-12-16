@@ -1,3 +1,4 @@
+import { testedLessons } from "./model.ts";
 import type { Completion, CourseProgress, EvidenceSummary, Objective } from "../../../_shared/course.ts";
 import type { Grade } from "./service.ts";
 import type { Course, CourseQuestion } from "./model.ts";
@@ -14,7 +15,7 @@ export function summarize(outcomes: Grade[], objectives: Objective[], kind: Targ
     const scoped = outcomes.filter(answer => answer.question.objective === objective.id);
     const all = scoped.filter(answer => answer.correct && !answer.assistedInput);
     const applied = all.some(answer => answer.question.role === "apply" && answer.question.question.input !== "choice" && answer.independent !== false);
-    if (kind === "lesson" ? all.length >= 2 && (objective.requireApplication ? applied : all.some(answer => answer.question.role !== "repair")) : all.length >= 1) passedObjectives.add(objective.id);
+    if (kind === "lesson" ? all.length >= 2 && (objective.requireApplication ? applied : all.some(answer => answer.question.role !== "repair")) : all.length >= (objective.id.startsWith("mock-") ? 4 : 1)) passedObjectives.add(objective.id);
   }
   const needsWork = objectives.map(goal => goal.id).filter(id => !passedObjectives.has(id));
   const coverage = outcomes.length ? correct / outcomes.length : 0;
@@ -40,6 +41,14 @@ export function courseProgress(course: Course, enroll: boolean, runs: CompletedR
   const previewMilestones = new Set<string>();
   for (const run of runs) {
     if (!run.result) continue;
+    if ((course.id === "n5-speaking-preview" || course.id === "n5-japanese") && run.kind === "checkpoint" && !run.result.passed) {
+      const section = course.chapters.find(item => run.target === "checkpoint:" + item.id);
+      if (section && !chapters.has(section.id)) {
+        const weak = new Set(run.result.needsWork);
+        for (const lesson of section.lessons)
+          if (lesson.objectives.some(goal => weak.has(goal.id))) lessons[lesson.id] = "needs_reinforcement";
+      }
+    }
     if (run.kind === "lesson") {
       if (run.result.passed) lessons[run.target] = "completed";
       else if (!lessons[run.target]) lessons[run.target] = "needs_reinforcement";
@@ -54,8 +63,9 @@ export function courseProgress(course: Course, enroll: boolean, runs: CompletedR
         continue;
       }
       const covered = new Set(run.result.demonstrated);
-      const coveredLessons = chapter.lessons.filter(lesson => lesson.objectives.every(goal => covered.has(goal.id)));
-      if (coveredLessons.length === chapter.lessons.length) chapters.add(chapter.id);
+      const required = testedLessons(chapter);
+      const coveredLessons = required.filter(lesson => lesson.objectives.every(goal => covered.has(goal.id)));
+      if (coveredLessons.length === required.length) chapters.add(chapter.id);
       if (run.kind === "challenge") for (const lesson of coveredLessons) if (lessons[lesson.id] !== "completed") lessons[lesson.id] = "skipped_by_assessment";
     }
   }

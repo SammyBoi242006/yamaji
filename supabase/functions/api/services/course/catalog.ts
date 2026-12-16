@@ -1,3 +1,5 @@
+import { japanese } from "./n5-course.ts";
+import { speakingPreview } from "./n5-c1.ts";
 import type { CourseAvailability, CourseReference } from "../../../_shared/course.ts";
 import type { LearningLevel } from "../../../_shared/learning.ts";
 import { writingChapter } from "./n5-writing.ts";
@@ -37,7 +39,7 @@ const optionalAudioEdition: Course = {
     }),
   }),
 };
-const published = [writingEdition, foundationsEdition, optionalAudioEdition];
+const published = [japanese, writingEdition, foundationsEdition, optionalAudioEdition];
 export const publishedVersions = (id: string) => published.filter(item => item.id === id).map(item => item.version);
 const writingBlueprint: Course = {
   ...optionalAudioEdition, version: 4, preview: true,
@@ -58,6 +60,7 @@ const expandedPreview: Course = {
 const versions = [...published, writingBlueprint, expandedPreview];
 versions.forEach(validateCourse);
 export function courseById(id: string, version?: number, preview = false) {
+  if (id === speakingPreview.id) return version === speakingPreview.version || (version === undefined && preview) ? speakingPreview : undefined;
   if (id === firstSteps.course.id) {
     if (version === firstSteps.course.version) return firstSteps.course;
     if (version === sectionOne.course.version || version === undefined && preview) return sectionOne.course;
@@ -66,11 +69,12 @@ export function courseById(id: string, version?: number, preview = false) {
   const editions = version !== undefined || preview ? versions : published;
   return editions.findLast(course => course.id === id && (version === undefined || course.version === version));
 }
-export function availability(firstStepsEnabled: boolean): CourseAvailability[] {
+export function availability(firstStepsEnabled: boolean, includeJapanese = false): CourseAvailability[] {
   return ([
     ["N5", "First Steps"], ["N4", "Everyday Japanese"], ["N3", "Independent Japanese"],
     ["N2", "Advanced Japanese"], ["N1", "Japanese Mastery"],
   ] as const).map(([level, title]) => {
+    if (includeJapanese && level === "N5") return {level, title:japanese.title, available:true, courseId:japanese.id};
     const course = level === "N5" && firstStepsEnabled ? firstSteps.course : undefined;
     return { level, title, available: !!course, courseId: course?.id };
   });
@@ -79,6 +83,10 @@ export function availability(firstStepsEnabled: boolean): CourseAvailability[] {
 const referencesByCourse: Record<string, Record<string, CourseReference[]>> = {
   "japanese-foundations": n5References.lessons as Record<string, CourseReference[]>,
 };
+const vocabulary = new Map(Object.values(referencesByCourse[writingBlueprint.id]).flat()
+  .filter(entry => entry.kind === "vocabulary").map(entry => ["word:" + entry.label, entry]));
+referencesByCourse[japanese.id] = Object.fromEntries(japanese.chapters.flatMap(chapter =>
+  chapter.lessons.map(lesson => [lesson.id, lesson.references.flatMap(key => vocabulary.get(key) ?? [])])));
 const expandedReferenceTargets: Record<string, string> = {
   hiragana: "hira-workshop", katakana: "kata-r-w", voicing: "kata-voiced", "small-kana": "hira-timing", "long-vowels": "kata-combinations",
 };

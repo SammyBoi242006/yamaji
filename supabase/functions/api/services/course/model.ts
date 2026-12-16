@@ -8,7 +8,7 @@ import type { EducationalContent, Withdrawal } from "./courseEducation.ts";
 export type CourseQuestion = SmartCandidate & { objective: string; role: "recall" | "apply" | "repair" | "assessment"; presentation?: QuestionPresentation;
   beforeTeaching?: boolean; reserve?: boolean; courseReview?: boolean; assessmentPart?: string };
 export type Lesson = LessonRoadmap & { blocks: LessonBlock[]; questions: CourseQuestion[]; assessment: CourseQuestion[]; references: string[] };
-export type Chapter = Omit<ChapterRoadmap, "lessons"> & { lessons: Lesson[]; practiceAudio?: CourseQuestion[]; milestone?: Lesson };
+export type Chapter = Omit<ChapterRoadmap, "lessons"> & { lessons: Lesson[]; assessmentLessons?: string[]; practiceAudio?: CourseQuestion[]; milestone?: Lesson };
 export type Course = Omit<CourseRoadmap, "chapters"> & { chapters: Chapter[]; final: CourseQuestion[]; completeEdition: boolean;
   requireCurrentFinal?: boolean; educationalContent?: EducationalContent; withdrawals?: readonly Withdrawal[] };
 
@@ -100,6 +100,11 @@ export function courseRoadmap(course: Course): CourseRoadmap {
   })) };
 }
 
+export function testedLessons(chapter: Chapter) {
+  const ids = chapter.assessmentLessons;
+  return ids ? chapter.lessons.filter(lesson => ids.includes(lesson.id)) : chapter.lessons;
+}
+
 export function validateCourse(course: Course) {
   const lessons = course.chapters.flatMap(chapter => chapter.lessons);
   const byId = new Map(lessons.map(lesson => [lesson.id, lesson]));
@@ -124,7 +129,7 @@ export function validateCourse(course: Course) {
     if (lesson.questions.length > 24 || lesson.assessment.some(item => !assessmentAudioAllowed(item.question.audioExercise))) throw new Error(`Invalid activity bank in ${lesson.id}.`);
   }
   for (const chapter of course.chapters) {
-    if (!chapter.lessons.length || chapter.lessons.length > 24 || chapter.practiceAudio?.some(item => !item.question.audioExercise?.optional || !objectives.has(item.objective))) {
+    if (!chapter.lessons.length || !testedLessons(chapter).length || testedLessons(chapter).length > 24 || chapter.practiceAudio?.some(item => !item.question.audioExercise?.optional || !objectives.has(item.objective))) {
       throw new Error(`Invalid assessment coverage in ${chapter.id}.`);
     }
   }
